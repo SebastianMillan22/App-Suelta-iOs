@@ -132,20 +132,29 @@ export async function inicializarGooglePlayBillingStore(onCompraExitosaCallback 
         );
       }
 
-      // Apple App Store (iOS)
+      // Apple App Store (iOS) - Registrar todos los posibles identificadores configurados en App Store Connect
       if (window.CdvPurchase.Platform?.APPLE_APPSTORE) {
-        productosARegistrar.push(
-          {
+        const appleProductIds = [
+          GOOGLE_PLAY_CONFIG.skus.mensual.productId, // suelta_sub_monthly
+          GOOGLE_PLAY_CONFIG.skus.anual.productId,   // suelta_sub_annual
+          "suelta_monthly",
+          "suelta_annual",
+          "suelta_mensual",
+          "suelta_anual",
+          "com.suelta.app.monthly",
+          "com.suelta.app.annual",
+          "com.suelta.app.mensual",
+          "com.suelta.app.anual",
+          "suelta_premium_mensual",
+          "suelta_premium_anual"
+        ];
+        appleProductIds.forEach((id) => {
+          productosARegistrar.push({
             type: window.CdvPurchase.ProductType.PAID_SUBSCRIPTION,
-            id: GOOGLE_PLAY_CONFIG.skus.mensual.productId,
+            id,
             platform: window.CdvPurchase.Platform.APPLE_APPSTORE
-          },
-          {
-            type: window.CdvPurchase.ProductType.PAID_SUBSCRIPTION,
-            id: GOOGLE_PLAY_CONFIG.skus.anual.productId,
-            platform: window.CdvPurchase.Platform.APPLE_APPSTORE
-          }
-        );
+          });
+        });
       }
 
       if (productosARegistrar.length > 0) {
@@ -155,7 +164,7 @@ export async function inicializarGooglePlayBillingStore(onCompraExitosaCallback 
       if (!storeListenersConfigurados) {
         store.when()
           .approved(async (transaction) => {
-            console.log("Transacción de suscripción aprobada con éxito:", transaction);
+            console.log("Transacción de suscripción aprobada con éxito por la tienda oficial:", transaction);
             try {
               await transaction.finish();
             } catch (finErr) {
@@ -163,7 +172,7 @@ export async function inicializarGooglePlayBillingStore(onCompraExitosaCallback 
             }
 
             const productId = transaction.products?.[0]?.id || transaction.id;
-            const planId = productId?.includes("annual") ? "anual" : "mensual";
+            const planId = (productId?.includes("annual") || productId?.includes("anual") || productId?.includes("year")) ? "anual" : "mensual";
             const esTransaccionApple = transaction.platform === window.CdvPurchase.Platform?.APPLE_APPSTORE || isIos;
             const prefix = esTransaccionApple ? "APL" : "GPA";
             const orderId = transaction.transactionId || `${prefix}.${Date.now()}`;
@@ -180,15 +189,16 @@ export async function inicializarGooglePlayBillingStore(onCompraExitosaCallback 
             });
 
             if (onCompraExitosaCallback) {
-              onCompraExitosaCallback({ orderId, planId, token, datosPago: datos });
+              // Compra aprobada formalmente: esCompraActiva true para notificar a la app
+              onCompraExitosaCallback({ orderId, planId, token, datosPago: datos, esCompraActiva: true });
             }
           })
           .updated(async (product) => {
             if (product && product.owned) {
               const productId = product.id;
-              const planId = productId?.includes("annual") ? "anual" : "mensual";
+              const planId = (productId?.includes("annual") || productId?.includes("anual") || productId?.includes("year")) ? "anual" : "mensual";
               const esApple = product.platform === window.CdvPurchase.Platform?.APPLE_APPSTORE || isIos;
-              console.log("Membresía activa confirmada:", productId);
+              console.log("Membresía activa confirmada en background:", productId);
               const targetUser = auth?.currentUser;
               const datos = await registrarCompraExitosa({
                 orderId: `${esApple ? "APL" : "GPA"}.ACTIVE.${Date.now()}`,
@@ -199,7 +209,8 @@ export async function inicializarGooglePlayBillingStore(onCompraExitosaCallback 
                 esApple
               });
               if (onCompraExitosaCallback) {
-                onCompraExitosaCallback({ planId, datosPago: datos });
+                // Actualización pasiva en segundo plano: NO abrir modal de celebración inesperadamente
+                onCompraExitosaCallback({ planId, datosPago: datos, esCompraActiva: false });
               }
             }
           })
@@ -225,8 +236,13 @@ export async function inicializarGooglePlayBillingStore(onCompraExitosaCallback 
       }
 
       await store.initialize(plataformasAInicializar);
+      try {
+        await store.update();
+      } catch (updErr) {
+        console.warn("Aviso actualizando inventario de StoreKit:", updErr);
+      }
       storeInicializado = true;
-      console.log("Store de suscripciones inicializado con éxito.");
+      console.log("Store de suscripciones inicializado y actualizado con éxito.");
     } catch (e) {
       console.warn("Aviso inicializando CdvPurchase store:", e);
     }
@@ -383,7 +399,47 @@ export async function procesarCompraGooglePlay({ planId, currentUser, idioma = "
     });
 
     const plataformaTarget = isIos ? window.CdvPurchase.Platform?.APPLE_APPSTORE : window.CdvPurchase.Platform?.GOOGLE_PLAY;
-    const product = (plataformaTarget ? store.get(skuInfo.productId, plataformaTarget) : null) || store.get(skuInfo.productId);
+
+    // Función auxiliar para buscar el producto por ID exacto o por coincidencia semántica en los productos del store
+    const buscarProducto = (targetPlanId, targetProductId) => {
+      // 1. Búsqueda por ID exacto especificando plataforma si está disponible
+      let p = (plataformaTarget ? store.get(targetProductId, plataformaTarget) : null) || store.get(targetProductId);
+      if (p) return p;
+
+      // 2. Si no se encuentra con el ID principal, buscar en el catálogo cargado
+      const prods = store.products || [];
+      const esAnual = targetPlanId === "anual";
+
+      if (esAnual) {
+        p = prods.find((prod) => {
+          const id = (prod.id || "").toLowerCase();
+          return id.includes("annual") || id.includes("anual") || id.includes("year");
+        });
+      } else {
+        p = prods.find((prod) => {
+          const id = (prod.id || "").toLowerCase();
+          return id.includes("month") || id.includes("mensual");
+        });
+      }
+      return p || null;
+    };
+
+    let product = buscarProducto(planId, skuInfo.productId);
+
+    // Si aún no está cargado en memoria, forzar actualización con store.update()
+    if (!product) {
+      try {
+        console.log("Producto no encontrado en memoria. Forzando sincronización con la tienda...");
+        await store.update();
+        product = buscarProducto(planId, skuInfo.productId);
+      } catch (updErr) {
+        console.warn("Aviso actualizando store para búsqueda de producto:", updErr);
+      }
+    }
+
+    if (!product) {
+      throw new Error(t(`No se encontró el plan de suscripción en ${nombreTienda}. Verifica que la suscripción esté activa en App Store Connect o revisa tu conexión.`, idioma));
+    }
 
     const offer = product?.getOffer?.(skuInfo.offerId) ||
                   product?.getOffer?.(skuInfo.basePlanId) ||
@@ -392,81 +448,51 @@ export async function procesarCompraGooglePlay({ planId, currentUser, idioma = "
 
     const itemAComprar = offer || product;
 
-    if (itemAComprar) {
-      return new Promise((resolve, reject) => {
-        let resuelto = false;
+    return new Promise((resolve, reject) => {
+      let resuelto = false;
 
-        const timeoutSeguridad = setTimeout(() => {
-          if (resuelto) return;
-          resuelto = true;
-          reject(new Error(t(`La pasarela de ${nombreTienda} tardó demasiado en responder. Puedes reintentar o volver al inicio.`, idioma)));
-        }, 15000);
+      // 3 minutos (180s) para permitir que el usuario complete Face ID, Touch ID o autenticación Apple ID
+      const timeoutSeguridad = setTimeout(() => {
+        if (resuelto) return;
+        resuelto = true;
+        reject(new Error(t(`La pasarela de ${nombreTienda} tardó demasiado en responder. Puedes reintentar o volver al inicio.`, idioma)));
+      }, 180000);
 
-        store.when().approved(async (transaction) => {
-          if (resuelto) return;
-          resuelto = true;
-          clearTimeout(timeoutSeguridad);
-          try {
-            await transaction.finish();
-          } catch (_) {}
+      // Listener estricto de aprobación oficial de la transacción. Solo aquí se valida y activa Premium.
+      store.when().approved(async (transaction) => {
+        if (resuelto) return;
+        resuelto = true;
+        clearTimeout(timeoutSeguridad);
+        try {
+          await transaction.finish();
+        } catch (_) {}
 
-          const orderId = transaction.transactionId || `${isIos ? "APL" : "GPA"}.${Date.now()}`;
-          const token = transaction.purchaseToken || transaction.receipt || "";
-          const datos = await registrarCompraExitosa({
-            orderId,
-            purchaseToken: token,
-            planId,
-            productId: skuInfo.productId,
-            currentUser: targetUser,
-            esApple: isIos
-          });
-          resolve({ ok: true, datosPago: datos });
+        const productIdComprado = transaction.products?.[0]?.id || product.id || skuInfo.productId;
+        const orderId = transaction.transactionId || `${isIos ? "APL" : "GPA"}.${Date.now()}`;
+        const token = transaction.purchaseToken || transaction.receipt || "";
+        const datos = await registrarCompraExitosa({
+          orderId,
+          purchaseToken: token,
+          planId,
+          productId: productIdComprado,
+          currentUser: targetUser,
+          esApple: isIos
         });
+        resolve({ ok: true, datosPago: datos });
+      });
 
-        // Lanzar la hoja nativa oficial
-        store.order(itemAComprar)
-          .then(async (res) => {
-            if (res && res.isError) {
-              if (resuelto) return;
-              clearTimeout(timeoutSeguridad);
-              const msg = res.message || "";
-              const esYaComprado = msg.includes("ITEM_ALREADY_OWNED") ||
-                                   msg.includes("Ya te suscribiste") ||
-                                   msg.includes("already owned") ||
-                                   res.code === 7 ||
-                                   res.code === 6777007;
-
-              if (esYaComprado) {
-                resuelto = true;
-                const orderId = `${isIos ? "APL" : "GPA"}.OWNED.${Date.now()}`;
-                const datos = await registrarCompraExitosa({
-                  orderId,
-                  purchaseToken: isIos ? "APPLE_APPSTORE_ACTIVE_OWNED_TOKEN" : "GOOGLE_PLAY_ACTIVE_OWNED_TOKEN",
-                  planId,
-                  productId: skuInfo.productId,
-                  currentUser: targetUser,
-                  esApple: isIos
-                });
-                resolve({ ok: true, datosPago: datos, yaComprado: true });
-                return;
-              }
-
-              resuelto = true;
-              if (res.code === window.CdvPurchase?.ErrorCode?.PAYMENT_CANCELLED || res.code === 6777006 || res.code === 2) {
-                reject(new Error(t(`Proceso de suscripción cancelado en ${nombreTienda}.`, idioma)));
-              } else {
-                reject(new Error(res.message || t(`Error al procesar la compra en ${nombreTienda}.`, idioma)));
-              }
-            }
-          })
-          .catch(async (err) => {
+      // Lanzar la hoja de compra nativa oficial
+      store.order(itemAComprar)
+        .then(async (res) => {
+          if (res && res.isError) {
             if (resuelto) return;
             clearTimeout(timeoutSeguridad);
-            const errMsg = err?.message || "";
-            const esYaComprado = errMsg.includes("ITEM_ALREADY_OWNED") ||
-                                 errMsg.includes("Ya te suscribiste") ||
-                                 errMsg.includes("already owned") ||
-                                 err?.code === 7;
+            const msg = res.message || "";
+            const esYaComprado = msg.includes("ITEM_ALREADY_OWNED") ||
+                                 msg.includes("Ya te suscribiste") ||
+                                 msg.includes("already owned") ||
+                                 res.code === 7 ||
+                                 res.code === 6777007;
 
             if (esYaComprado) {
               resuelto = true;
@@ -475,7 +501,7 @@ export async function procesarCompraGooglePlay({ planId, currentUser, idioma = "
                 orderId,
                 purchaseToken: isIos ? "APPLE_APPSTORE_ACTIVE_OWNED_TOKEN" : "GOOGLE_PLAY_ACTIVE_OWNED_TOKEN",
                 planId,
-                productId: skuInfo.productId,
+                productId: product.id || skuInfo.productId,
                 currentUser: targetUser,
                 esApple: isIos
               });
@@ -484,45 +510,45 @@ export async function procesarCompraGooglePlay({ planId, currentUser, idioma = "
             }
 
             resuelto = true;
-            if (errMsg.includes("cancel") || err?.code === 6777006 || err?.code === 2) {
+            if (res.code === window.CdvPurchase?.ErrorCode?.PAYMENT_CANCELLED || res.code === 6777006 || res.code === 2) {
               reject(new Error(t(`Proceso de suscripción cancelado en ${nombreTienda}.`, idioma)));
             } else {
-              reject(new Error(err?.message || t(`No se pudo iniciar la compra en ${nombreTienda}.`, idioma)));
+              reject(new Error(res.message || t(`Error al procesar la compra en ${nombreTienda}.`, idioma)));
             }
-          });
-      });
-    } else {
-      // Reintentar registrar y ordenar de forma segura
-      try {
-        store.register([{
-          type: window.CdvPurchase.ProductType.PAID_SUBSCRIPTION,
-          id: skuInfo.productId,
-          platform: isIos ? window.CdvPurchase.Platform?.APPLE_APPSTORE : window.CdvPurchase.Platform?.GOOGLE_PLAY
-        }]);
-        await store.initialize([isIos ? window.CdvPurchase.Platform?.APPLE_APPSTORE : window.CdvPurchase.Platform?.GOOGLE_PLAY]);
-        const p2 = store.get(skuInfo.productId);
-        const off2 = p2?.getOffer?.(skuInfo.offerId) || p2?.getOffer?.(skuInfo.basePlanId) || p2?.getOffer?.() || p2?.offers?.[0] || p2;
-        if (off2) {
-          const resOrder = await store.order(off2);
-          if (resOrder?.isError) {
-            throw new Error(resOrder.message || t(`Error al solicitar el producto en ${nombreTienda}.`, idioma));
           }
-          const orderId = `${isIos ? "APL" : "GPA"}.${Date.now()}`;
-          const datos = await registrarCompraExitosa({
-            orderId,
-            purchaseToken: `${isIos ? "APPLE" : "GOOGLE_PLAY"}_TOKEN_` + Date.now(),
-            planId,
-            productId: skuInfo.productId,
-            currentUser: targetUser,
-            esApple: isIos
-          });
-          return { ok: true, datosPago: datos };
-        }
-      } catch (err) {
-        console.warn("Reintento de oferta falló:", err);
-      }
-      throw new Error(t(`No se encontró el plan de suscripción en ${nombreTienda}. Verifica tu conexión o reintenta.`, idioma));
-    }
+        })
+        .catch(async (err) => {
+          if (resuelto) return;
+          clearTimeout(timeoutSeguridad);
+          const errMsg = err?.message || "";
+          const esYaComprado = errMsg.includes("ITEM_ALREADY_OWNED") ||
+                               errMsg.includes("Ya te suscribiste") ||
+                               errMsg.includes("already owned") ||
+                               err?.code === 7;
+
+          if (esYaComprado) {
+            resuelto = true;
+            const orderId = `${isIos ? "APL" : "GPA"}.OWNED.${Date.now()}`;
+            const datos = await registrarCompraExitosa({
+              orderId,
+              purchaseToken: isIos ? "APPLE_APPSTORE_ACTIVE_OWNED_TOKEN" : "GOOGLE_PLAY_ACTIVE_OWNED_TOKEN",
+              planId,
+              productId: product.id || skuInfo.productId,
+              currentUser: targetUser,
+              esApple: isIos
+            });
+            resolve({ ok: true, datosPago: datos, yaComprado: true });
+            return;
+          }
+
+          resuelto = true;
+          if (errMsg.includes("cancel") || errMsg.includes("Cancel") || err?.code === 6777006 || err?.code === 2) {
+            reject(new Error(t(`Proceso de suscripción cancelado en ${nombreTienda}.`, idioma)));
+          } else {
+            reject(new Error(err?.message || t(`No se pudo iniciar la compra en ${nombreTienda}.`, idioma)));
+          }
+        });
+    });
   }
 
   // 2. Capacitor Purchases

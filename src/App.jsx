@@ -19335,7 +19335,10 @@ export default function SueltaPrototipo() {
         setPlanPago(compra.planId);
         if (compra.datosPago) {
           setDatosPagoBasico(compra.datosPago);
-          setCompraExitosaModal({ datosPago: compra.datosPago, planId: compra.planId });
+          // Blindaje: Solo desplegar el modal de celebración si la compra fue activamente completada y aprobada en primer plano
+          if (compra.esCompraActiva) {
+            setCompraExitosaModal({ datosPago: compra.datosPago, planId: compra.planId });
+          }
         }
       }
     });
