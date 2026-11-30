@@ -52,6 +52,14 @@ if (fs.existsSync(targetSupportDir)) {
 
   scripts.forEach(scriptPath => {
     let scriptContent = fs.readFileSync(scriptPath, 'utf8');
+
+    // Fix symlink bug for Xcode 15/16 (CocoaPods readlink without -f fails in rsync)
+    if (scriptContent.includes('readlink "${source}"')) {
+      scriptContent = scriptContent.replace(/readlink\s+"?\$\{source\}"?/g, 'readlink -f "${source}"');
+      fs.writeFileSync(scriptPath, scriptContent, 'utf8');
+      console.log(`[FIX] Aplicado fix readlink -f en: ${scriptPath}`);
+    }
+
     const marker = '# Injected PrivacyInfo.xcprivacy by Suelta Build';
 
     if (!scriptContent.includes(marker)) {

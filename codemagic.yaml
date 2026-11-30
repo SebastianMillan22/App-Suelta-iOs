@@ -39,6 +39,7 @@ workflows:
       - name: Instalar pods de CocoaPods
         script: |
           cd ios/App && pod install
+          find Pods -type f -name "*.sh" -exec chmod +x {} +
 
       - name: Inyectar Privacy Manifests en dependencias CocoaPods
         script: |
