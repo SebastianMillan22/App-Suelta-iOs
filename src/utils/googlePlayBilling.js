@@ -101,60 +101,87 @@ export function obtenerConfiguracionSku(planId, esApple = null) {
 }
 
 let storeInicializado = false;
+let storeInitPromise = null;
 let storeListenersConfigurados = false;
+let ultimoErrorStore = "";
+let compraEnCurso = false;
+let callbackGlobalCompra = null;
+
+/**
+ * Espera brevemente a que Cordova/Capacitor inyecte window.CdvPurchase.store si aún está cargando
+ */
+function esperarCdvPurchase(timeoutMs = 3000) {
+  if (typeof window === "undefined") return Promise.resolve(null);
+  if (window.CdvPurchase && window.CdvPurchase.store) {
+    return Promise.resolve(window.CdvPurchase.store);
+  }
+  return new Promise((resolve) => {
+    let terminado = false;
+    const finalizar = (st) => {
+      if (terminado) return;
+      terminado = true;
+      clearInterval(intervalo);
+      clearTimeout(timer);
+      document.removeEventListener("deviceready", onDeviceReady);
+      resolve(st || null);
+    };
+    const onDeviceReady = () => {
+      if (window.CdvPurchase && window.CdvPurchase.store) {
+        finalizar(window.CdvPurchase.store);
+      }
+    };
+    document.addEventListener("deviceready", onDeviceReady, false);
+    const intervalo = setInterval(() => {
+      if (window.CdvPurchase && window.CdvPurchase.store) {
+        finalizar(window.CdvPurchase.store);
+      }
+    }, 150);
+    const timer = setTimeout(() => {
+      finalizar(window.CdvPurchase?.store || null);
+    }, timeoutMs);
+  });
+}
 
 /**
  * Inicializa el catálogo de productos con la pasarela oficial de Apple App Store o Google Play
  */
 export async function inicializarGooglePlayBillingStore(onCompraExitosaCallback = null) {
-  if (typeof window === "undefined" || storeInicializado) return;
+  if (typeof window === "undefined") return;
+  if (onCompraExitosaCallback) {
+    callbackGlobalCompra = onCompraExitosaCallback;
+  }
+  if (storeInicializado) return;
+  if (storeInitPromise) {
+    await storeInitPromise;
+    return;
+  }
 
-  if (window.CdvPurchase && window.CdvPurchase.store) {
+  storeInitPromise = (async () => {
+    const store = await esperarCdvPurchase(3000);
+    if (!store || !window.CdvPurchase) {
+      return;
+    }
+
     try {
-      const store = window.CdvPurchase.store;
       const isIos = esPlataformaIos();
+      const platformObjetivo = isIos
+        ? window.CdvPurchase.Platform?.APPLE_APPSTORE
+        : window.CdvPurchase.Platform?.GOOGLE_PLAY;
 
       const productosARegistrar = [];
-
-      // Google Play
-      if (window.CdvPurchase.Platform?.GOOGLE_PLAY) {
+      if (platformObjetivo) {
         productosARegistrar.push(
           {
             type: window.CdvPurchase.ProductType.PAID_SUBSCRIPTION,
-            id: GOOGLE_PLAY_CONFIG.skus.mensual.productId,
-            platform: window.CdvPurchase.Platform.GOOGLE_PLAY
+            id: GOOGLE_PLAY_CONFIG.skus.mensual.productId, // suelta_sub_monthly
+            platform: platformObjetivo
           },
           {
             type: window.CdvPurchase.ProductType.PAID_SUBSCRIPTION,
-            id: GOOGLE_PLAY_CONFIG.skus.anual.productId,
-            platform: window.CdvPurchase.Platform.GOOGLE_PLAY
+            id: GOOGLE_PLAY_CONFIG.skus.anual.productId,   // suelta_sub_annual
+            platform: platformObjetivo
           }
         );
-      }
-
-      // Apple App Store (iOS) - Registrar todos los posibles identificadores configurados en App Store Connect
-      if (window.CdvPurchase.Platform?.APPLE_APPSTORE) {
-        const appleProductIds = [
-          GOOGLE_PLAY_CONFIG.skus.mensual.productId, // suelta_sub_monthly
-          GOOGLE_PLAY_CONFIG.skus.anual.productId,   // suelta_sub_annual
-          "suelta_monthly",
-          "suelta_annual",
-          "suelta_mensual",
-          "suelta_anual",
-          "com.suelta.app.monthly",
-          "com.suelta.app.annual",
-          "com.suelta.app.mensual",
-          "com.suelta.app.anual",
-          "suelta_premium_mensual",
-          "suelta_premium_anual"
-        ];
-        appleProductIds.forEach((id) => {
-          productosARegistrar.push({
-            type: window.CdvPurchase.ProductType.PAID_SUBSCRIPTION,
-            id,
-            platform: window.CdvPurchase.Platform.APPLE_APPSTORE
-          });
-        });
       }
 
       if (productosARegistrar.length > 0) {
@@ -162,9 +189,13 @@ export async function inicializarGooglePlayBillingStore(onCompraExitosaCallback 
       }
 
       if (!storeListenersConfigurados) {
+        // IMPORTANTE: En cordova-plugin-purchase v13, .error() pertenece a `store.error(...)`, NO a `store.when().error(...)`.
         store.when()
           .approved(async (transaction) => {
-            console.log("Transacción de suscripción aprobada con éxito por la tienda oficial:", transaction);
+            console.log("Transacción de suscripción aprobada por la tienda oficial:", transaction);
+            // Si hay un flujo activo en procesarCompraGooglePlay, ese manejador se encarga de finalizar y resolver una sola vez.
+            if (compraEnCurso) return;
+
             try {
               await transaction.finish();
             } catch (finErr) {
@@ -172,7 +203,10 @@ export async function inicializarGooglePlayBillingStore(onCompraExitosaCallback 
             }
 
             const productId = transaction.products?.[0]?.id || transaction.id;
-            const planId = (productId?.includes("annual") || productId?.includes("anual") || productId?.includes("year")) ? "anual" : "mensual";
+            if (!productId || (!productId.includes("suelta_sub_monthly") && !productId.includes("suelta_sub_annual"))) {
+              return;
+            }
+            const planId = productId.includes("annual") ? "anual" : "mensual";
             const esTransaccionApple = transaction.platform === window.CdvPurchase.Platform?.APPLE_APPSTORE || isIos;
             const prefix = esTransaccionApple ? "APL" : "GPA";
             const orderId = transaction.transactionId || `${prefix}.${Date.now()}`;
@@ -188,15 +222,20 @@ export async function inicializarGooglePlayBillingStore(onCompraExitosaCallback 
               esApple: esTransaccionApple
             });
 
-            if (onCompraExitosaCallback) {
-              // Compra aprobada formalmente: esCompraActiva true para notificar a la app
-              onCompraExitosaCallback({ orderId, planId, token, datosPago: datos, esCompraActiva: true });
+            if (callbackGlobalCompra) {
+              callbackGlobalCompra({
+                orderId,
+                planId,
+                token,
+                datosPago: datos,
+                esCompraActiva: !transaction.isAcknowledged
+              });
             }
           })
-          .updated(async (product) => {
-            if (product && product.owned) {
+          .productUpdated(async (product) => {
+            if (product && product.owned && (product.id === GOOGLE_PLAY_CONFIG.skus.mensual.productId || product.id === GOOGLE_PLAY_CONFIG.skus.anual.productId)) {
               const productId = product.id;
-              const planId = (productId?.includes("annual") || productId?.includes("anual") || productId?.includes("year")) ? "anual" : "mensual";
+              const planId = productId.includes("annual") ? "anual" : "mensual";
               const esApple = product.platform === window.CdvPurchase.Platform?.APPLE_APPSTORE || isIos;
               console.log("Membresía activa confirmada en background:", productId);
               const targetUser = auth?.currentUser;
@@ -208,45 +247,46 @@ export async function inicializarGooglePlayBillingStore(onCompraExitosaCallback 
                 currentUser: targetUser,
                 esApple
               });
-              if (onCompraExitosaCallback) {
+              if (callbackGlobalCompra) {
                 // Actualización pasiva en segundo plano: NO abrir modal de celebración inesperadamente
-                onCompraExitosaCallback({ planId, datosPago: datos, esCompraActiva: false });
+                callbackGlobalCompra({ planId, datosPago: datos, esCompraActiva: false });
               }
             }
           })
           .receiptUpdated((receipt) => {
             console.log("Recibo de tienda actualizado:", receipt);
-          })
-          .error((err) => {
+          });
+
+        if (typeof store.error === "function") {
+          store.error((err) => {
+            const detalle = err ? `${err.code || ""} ${err.message || ""}`.trim() : "";
+            if (detalle) ultimoErrorStore = detalle;
             console.warn("Aviso en pasarela de suscripciones:", err);
           });
+        }
 
         storeListenersConfigurados = true;
       }
 
-      const plataformasAInicializar = [];
-      if (window.CdvPurchase.Platform?.GOOGLE_PLAY && !isIos) {
-        plataformasAInicializar.push(window.CdvPurchase.Platform.GOOGLE_PLAY);
-      }
-      if (window.CdvPurchase.Platform?.APPLE_APPSTORE) {
-        plataformasAInicializar.push(window.CdvPurchase.Platform.APPLE_APPSTORE);
-      }
-      if (plataformasAInicializar.length === 0 && window.CdvPurchase.Platform?.GOOGLE_PLAY) {
-        plataformasAInicializar.push(window.CdvPurchase.Platform.GOOGLE_PLAY);
+      const plataformasAInicializar = platformObjetivo ? [platformObjetivo] : [];
+      const initErrors = await store.initialize(plataformasAInicializar);
+      if (Array.isArray(initErrors) && initErrors.length > 0) {
+        const primerErr = initErrors[0];
+        ultimoErrorStore = `${primerErr?.code || ""} ${primerErr?.message || ""}`.trim();
+        console.warn("Avisos devueltos por store.initialize:", initErrors);
       }
 
-      await store.initialize(plataformasAInicializar);
-      try {
-        await store.update();
-      } catch (updErr) {
-        console.warn("Aviso actualizando inventario de StoreKit:", updErr);
-      }
       storeInicializado = true;
-      console.log("Store de suscripciones inicializado y actualizado con éxito.");
+      console.log("Store de suscripciones inicializado con éxito. Productos cargados:", (store.products || []).map((p) => p.id));
     } catch (e) {
+      ultimoErrorStore = e?.message || String(e);
       console.warn("Aviso inicializando CdvPurchase store:", e);
+    } finally {
+      storeInitPromise = null;
     }
-  }
+  })();
+
+  await storeInitPromise;
 }
 
 /**
@@ -426,10 +466,16 @@ export async function procesarCompraGooglePlay({ planId, currentUser, idioma = "
 
     let product = buscarProducto(planId, skuInfo.productId);
 
-    // Si aún no está cargado en memoria, forzar actualización con store.update()
+    // Si aún no está cargado en memoria, forzar actualización real saltando el throttle de 60s de CdvPurchase
     if (!product) {
       try {
         console.log("Producto no encontrado en memoria. Forzando sincronización con la tienda...");
+        if (typeof store.minTimeBetweenUpdates !== "undefined") {
+          store.minTimeBetweenUpdates = 0;
+        }
+        if (typeof store.lastUpdate !== "undefined") {
+          store.lastUpdate = 0;
+        }
         await store.update();
         product = buscarProducto(planId, skuInfo.productId);
       } catch (updErr) {
@@ -438,31 +484,44 @@ export async function procesarCompraGooglePlay({ planId, currentUser, idioma = "
     }
 
     if (!product) {
-      throw new Error(t(`No se encontró el plan de suscripción en ${nombreTienda}. Verifica que la suscripción esté activa en App Store Connect o revisa tu conexión.`, idioma));
+      const idsCargados = (store.products || []).map((p) => p.id).join(", ") || "ninguno";
+      const detalleDiagnostico = `[SKU: ${skuInfo.productId} | Ready: ${Boolean(store.isReady)} | Cargados: ${idsCargados}${ultimoErrorStore ? ` | ${ultimoErrorStore}` : ""}]`;
+      throw new Error(
+        t(`No se encontró el plan de suscripción en ${nombreTienda}. Verifica que la suscripción esté activa en App Store Connect o revisa tu conexión.`, idioma) +
+        `\n${detalleDiagnostico}`
+      );
     }
 
-    const offer = product?.getOffer?.(skuInfo.offerId) ||
-                  product?.getOffer?.(skuInfo.basePlanId) ||
-                  product?.getOffer?.() ||
-                  product?.offers?.[0];
+    // En iOS (Apple App Store) usar SIEMPRE la oferta por defecto ($) para evitar MISSING_OFFER_PARAMS con IDs de Google Play
+    const offer = isIos
+      ? (product.getOffer?.() || product.offers?.[0])
+      : (product.getOffer?.(skuInfo.offerId) || product.getOffer?.(skuInfo.basePlanId) || product.getOffer?.() || product.offers?.[0]);
 
-    const itemAComprar = offer || product;
+    if (!offer) {
+      throw new Error(t(`No se encontró una oferta disponible para este plan en ${nombreTienda}. Reintenta en unos momentos.`, idioma));
+    }
 
     return new Promise((resolve, reject) => {
       let resuelto = false;
+      compraEnCurso = true;
 
-      // 3 minutos (180s) para permitir que el usuario complete Face ID, Touch ID o autenticación Apple ID
-      const timeoutSeguridad = setTimeout(() => {
-        if (resuelto) return;
-        resuelto = true;
-        reject(new Error(t(`La pasarela de ${nombreTienda} tardó demasiado en responder. Puedes reintentar o volver al inicio.`, idioma)));
-      }, 180000);
+      let timeoutSeguridad = null;
+
+      const limpiar = () => {
+        if (timeoutSeguridad) clearTimeout(timeoutSeguridad);
+        compraEnCurso = false;
+        try {
+          if (typeof store.off === "function") {
+            store.off(onApproved);
+          }
+        } catch (_) {}
+      };
 
       // Listener estricto de aprobación oficial de la transacción. Solo aquí se valida y activa Premium.
-      store.when().approved(async (transaction) => {
+      const onApproved = async (transaction) => {
         if (resuelto) return;
         resuelto = true;
-        clearTimeout(timeoutSeguridad);
+        limpiar();
         try {
           await transaction.finish();
         } catch (_) {}
@@ -479,14 +538,23 @@ export async function procesarCompraGooglePlay({ planId, currentUser, idioma = "
           esApple: isIos
         });
         resolve({ ok: true, datosPago: datos });
-      });
+      };
 
-      // Lanzar la hoja de compra nativa oficial
-      store.order(itemAComprar)
+      // 3 minutos (180s) para permitir que el usuario complete Face ID, Touch ID o autenticación Apple ID
+      timeoutSeguridad = setTimeout(() => {
+        if (resuelto) return;
+        resuelto = true;
+        limpiar();
+        reject(new Error(t(`La pasarela de ${nombreTienda} tardó demasiado en responder. Puedes reintentar o volver al inicio.`, idioma)));
+      }, 180000);
+
+      store.when().approved(onApproved);
+
+      // Lanzar la hoja de compra nativa oficial con la oferta válida
+      store.order(offer)
         .then(async (res) => {
           if (res && res.isError) {
             if (resuelto) return;
-            clearTimeout(timeoutSeguridad);
             const msg = res.message || "";
             const esYaComprado = msg.includes("ITEM_ALREADY_OWNED") ||
                                  msg.includes("Ya te suscribiste") ||
@@ -496,6 +564,7 @@ export async function procesarCompraGooglePlay({ planId, currentUser, idioma = "
 
             if (esYaComprado) {
               resuelto = true;
+              limpiar();
               const orderId = `${isIos ? "APL" : "GPA"}.OWNED.${Date.now()}`;
               const datos = await registrarCompraExitosa({
                 orderId,
@@ -510,6 +579,7 @@ export async function procesarCompraGooglePlay({ planId, currentUser, idioma = "
             }
 
             resuelto = true;
+            limpiar();
             if (res.code === window.CdvPurchase?.ErrorCode?.PAYMENT_CANCELLED || res.code === 6777006 || res.code === 2) {
               reject(new Error(t(`Proceso de suscripción cancelado en ${nombreTienda}.`, idioma)));
             } else {
@@ -519,7 +589,6 @@ export async function procesarCompraGooglePlay({ planId, currentUser, idioma = "
         })
         .catch(async (err) => {
           if (resuelto) return;
-          clearTimeout(timeoutSeguridad);
           const errMsg = err?.message || "";
           const esYaComprado = errMsg.includes("ITEM_ALREADY_OWNED") ||
                                errMsg.includes("Ya te suscribiste") ||
@@ -528,6 +597,7 @@ export async function procesarCompraGooglePlay({ planId, currentUser, idioma = "
 
           if (esYaComprado) {
             resuelto = true;
+            limpiar();
             const orderId = `${isIos ? "APL" : "GPA"}.OWNED.${Date.now()}`;
             const datos = await registrarCompraExitosa({
               orderId,
@@ -542,6 +612,7 @@ export async function procesarCompraGooglePlay({ planId, currentUser, idioma = "
           }
 
           resuelto = true;
+          limpiar();
           if (errMsg.includes("cancel") || errMsg.includes("Cancel") || err?.code === 6777006 || err?.code === 2) {
             reject(new Error(t(`Proceso de suscripción cancelado en ${nombreTienda}.`, idioma)));
           } else {
