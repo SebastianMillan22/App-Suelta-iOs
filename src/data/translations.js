@@ -1257,7 +1257,7 @@ export const TRANSLATIONS = {
     // SideNav y Estados
     "Acceso Total VIP Activo": "Acceso Total VIP Activo",
     "Acceso completo a todos los módulos": "Acceso completo a todos los módulos",
-    "Prueba de 7 días finalizada": "Prueba de 7 días finalizada",
+    "Prueba de 3 días finalizada": "Prueba de 3 días finalizada",
     "Elegir plan de acceso": "Elegir plan de acceso",
     "Cargando tu espacio de bienestar...": "Cargando tu espacio de bienestar...",
     "¡Aquí!": "¡Aquí!",
@@ -3098,7 +3098,7 @@ export const TRANSLATIONS = {
     "Ya los di, comprobar": "I granted them, check now",
     // SideNav y Estados (EN)
     "Acceso completo a todos los módulos": "Full access to all wellness modules",
-    "Prueba de 7 días finalizada": "7-day trial period ended",
+    "Prueba de 3 días finalizada": "3-day trial period ended",
     "Elegir plan de acceso": "Choose access plan",
     "Cargando tu espacio de bienestar...": "Loading your wellness space...",
     "¡Aquí!": "Here!",
@@ -4943,7 +4943,7 @@ export const TRANSLATIONS = {
     // SideNav y Estados (FR)
     "Acceso Total VIP Activo": "Accès Total VIP Actif",
     "Acceso completo a todos los módulos": "Accès complet à tous les modules",
-    "Prueba de 7 días finalizada": "Période d'essai de 7 jours terminée",
+    "Prueba de 3 días finalizada": "Période d'essai de 3 jours terminée",
     "Elegir plan de acceso": "Choisir une formule d'accès",
     "Cargando tu espacio de bienestar...": "Chargement de votre espace de bien-être...",
     "¡Aquí!": "Ici !",
@@ -6785,7 +6785,7 @@ export const TRANSLATIONS = {
     // SideNav y Estados (IT)
     "Acceso Total VIP Activo": "Accesso Totale VIP Attivo",
     "Acceso completo a todos los módulos": "Accesso completo a tutti i moduli di benessere",
-    "Prueba de 7 días finalizada": "Periodo di prova di 7 giorni concluso",
+    "Prueba de 3 días finalizada": "Periodo di prova di 3 giorni concluso",
     "Elegir plan de acceso": "Scegli un piano di accesso",
     "Cargando tu espacio de bienestar...": "Caricamento del tuo spazio di benessere...",
     "¡Aquí!": "Qui!",

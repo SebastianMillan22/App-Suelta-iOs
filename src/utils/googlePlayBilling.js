@@ -61,7 +61,7 @@ export const GOOGLE_PLAY_CONFIG = {
       precioMicros: 45000000000,
       moneda: "COP",
       periodoFacturacion: "P1M",
-      periodoPrueba: "P7D",
+      periodoPrueba: "P3D",
       tipo: "subs"
     },
     anual: {
@@ -75,7 +75,7 @@ export const GOOGLE_PLAY_CONFIG = {
       precioMicros: 118000000000,
       moneda: "COP",
       periodoFacturacion: "P1Y",
-      periodoPrueba: "P7D",
+      periodoPrueba: "P3D",
       tipo: "subs"
     }
   }

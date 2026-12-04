@@ -61,6 +61,7 @@ import { ModalGuiaPermisosAjustes } from "./components/ModalGuiaPermisosAjustes.
 import { ModalSeleccionCuentaGoogle, guardarCuentaRecordadaLocal, eliminarCuentaRecordadaLocal } from "./components/ModalSeleccionCuentaGoogle.jsx";
 import { GuiaChecklistPasoAPaso, TarjetaChecklistInicio } from "./components/GuiaChecklistPasoAPaso.jsx";
 import { ModalPeriodoPruebaConstante } from "./components/ModalPeriodoPruebaConstante.jsx";
+import { ModalConfirmacionSuscripcion } from "./components/ModalConfirmacionSuscripcion.jsx";
 import { BannerVerificacionCorreo } from "./components/BannerVerificacionCorreo.jsx";
 import { validarCorreoRegistro } from "./utils/emailValidation.js";
 import { useBloquearScrollFondo } from "./utils/useBloquearScrollFondo.js";
@@ -3086,7 +3087,7 @@ function ScreenPerfil({ nombre, email, planPago, datosPagoBasico, retoDiaActual,
                 ? (planPago === "anual"
                   ? t("✨ Suscripción Activa · Plan Anual", idioma)
                   : t("✨ Suscripción Activa · Plan Mensual", idioma))
-                : t("🌱 Modo Prueba (7 días)", idioma)}
+                : t("🌱 Modo Prueba (3 días)", idioma)}
             </span>
           </div>
         </div>
@@ -3137,12 +3138,12 @@ function ScreenPerfil({ nombre, email, planPago, datosPagoBasico, retoDiaActual,
           <div style={{
             background: pruebaExpirada
               ? "linear-gradient(135deg, rgba(239, 68, 68, 0.12) 0%, rgba(220, 38, 38, 0.05) 100%)"
-              : diaPruebaActual >= 7
+              : diaPruebaActual >= 3
                 ? "linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)"
-                : diaPruebaActual >= 2
+                : diaPruebaActual === 2
                   ? "linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)"
                   : "linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%)",
-            border: `1.5px solid ${pruebaExpirada ? "rgba(239, 68, 68, 0.3)" : diaPruebaActual >= 7 ? "#fde68a" : diaPruebaActual >= 2 ? "#86efac" : "#d8b4fe"}`,
+            border: `1.5px solid ${pruebaExpirada ? "rgba(239, 68, 68, 0.3)" : diaPruebaActual >= 3 ? "#fde68a" : diaPruebaActual === 2 ? "#86efac" : "#d8b4fe"}`,
             borderRadius: 16,
             padding: "16px 18px",
             marginBottom: 20,
@@ -3152,16 +3153,16 @@ function ScreenPerfil({ nombre, email, planPago, datosPagoBasico, retoDiaActual,
             boxShadow: "0 2px 8px rgba(0,0,0,0.04)"
           }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <span style={{ fontSize: 24 }}>{pruebaExpirada ? "🔒" : diaPruebaActual >= 7 ? "⏳" : diaPruebaActual >= 2 ? "🌿" : "🌱"}</span>
+              <span style={{ fontSize: 24 }}>{pruebaExpirada ? "🔒" : diaPruebaActual >= 3 ? "⏳" : diaPruebaActual === 2 ? "🌿" : "🌱"}</span>
               <div>
-                <h4 style={{ fontSize: 13.5, fontWeight: 700, color: pruebaExpirada ? "#991b1b" : diaPruebaActual >= 7 ? "#92400e" : diaPruebaActual >= 2 ? "#166534" : "#6b21a8", margin: 0 }}>
+                <h4 style={{ fontSize: 13.5, fontWeight: 700, color: pruebaExpirada ? "#991b1b" : diaPruebaActual >= 3 ? "#92400e" : diaPruebaActual === 2 ? "#166534" : "#6b21a8", margin: 0 }}>
                   {pruebaExpirada
-                    ? t("Has cumplido tus 7 días de prueba", idioma)
-                    : diaPruebaActual >= 7
-                      ? t("Día 7 de 7 · ¡Último día de prueba!", idioma)
-                      : `${t("Día", idioma) || "Día"} ${diaPruebaActual} de 7 · ${t("Acceso Premium de prueba", idioma) || "Acceso Premium de prueba"} (${diasRestantesPrueba} ${diasRestantesPrueba === 1 ? t("día restante", idioma) : t("días restantes", idioma)})`}
+                    ? t("Has cumplido tus 3 días de prueba", idioma)
+                    : diaPruebaActual >= 3
+                      ? t("Día 3 de 3 · ¡Último día de prueba!", idioma)
+                      : `${t("Día", idioma) || "Día"} ${diaPruebaActual} de 3 · ${t("Acceso Premium de prueba", idioma) || "Acceso Premium de prueba"} (${diasRestantesPrueba} ${diasRestantesPrueba === 1 ? t("día restante", idioma) : t("días restantes", idioma)})`}
                 </h4>
-                <p style={{ fontSize: 11.5, color: pruebaExpirada ? "#7f1d1d" : diaPruebaActual >= 7 ? "#b45309" : diaPruebaActual >= 2 ? "#15803d" : "#7c3aed", margin: 0 }}>
+                <p style={{ fontSize: 11.5, color: pruebaExpirada ? "#7f1d1d" : diaPruebaActual >= 3 ? "#b45309" : diaPruebaActual === 2 ? "#15803d" : "#7c3aed", margin: 0 }}>
                   {pruebaExpirada
                     ? t("Tu período gratuito ha concluido. Adquiere tu suscripción para reactivar tu acceso.", idioma)
                     : t("Pasa a adquirir tu suscripción para mantener todo tu avance y acompañamiento continuo.", idioma)}
@@ -3177,7 +3178,7 @@ function ScreenPerfil({ nombre, email, planPago, datosPagoBasico, retoDiaActual,
                 else if (onVerSuscripcion) onVerSuscripcion();
               }}
               style={{
-                background: pruebaExpirada ? "#dc2626" : diaPruebaActual >= 7 ? "#d97706" : diaPruebaActual >= 2 ? "#15803d" : "#7c3aed",
+                background: pruebaExpirada ? "#dc2626" : diaPruebaActual >= 3 ? "#d97706" : diaPruebaActual === 2 ? "#15803d" : "#7c3aed",
                 color: "white",
                 border: "none",
                 borderRadius: 12,
@@ -3881,13 +3882,13 @@ function ScreenSuscripcion({
                 {pruebaExpirada ? <Lock size={26} strokeWidth={2} /> : <Sparkles size={28} strokeWidth={2} />}
               </div>
               <h3 style={{ fontFamily: FONT_DISPLAY, fontSize: 18, fontWeight: 700, color: INK, margin: "0 0 6px" }}>
-                {pruebaExpirada ? t("Prueba de 7 días concluida", idioma) : enPruebaActiva ? t("Prueba gratuita de 7 días", idioma) : t("Desbloquea Suelta Premium", idioma)}
+                {pruebaExpirada ? t("Prueba de 3 días concluida", idioma) : enPruebaActiva ? t("Prueba gratuita de 3 días", idioma) : t("Desbloquea Suelta Premium", idioma)}
               </h3>
               <p style={{ fontSize: 13, color: MUTED, lineHeight: 1.45, margin: 0, maxWidth: 280, marginLeft: "auto", marginRight: "auto" }}>
                 {pruebaExpirada
-                  ? t("Tu período de prueba de 7 días ha finalizado. Elige un plan para continuar accediendo al reto, herramientas y perspectivas.", idioma)
+                  ? t("Tu período de prueba de 3 días ha finalizado. Elige un plan para continuar accediendo al reto, herramientas y perspectivas.", idioma)
                   : enPruebaActiva
-                    ? `${t("Estás en tu prueba de 7 días", idioma)} (${diasRestantesPrueba} ${diasRestantesPrueba === 1 ? t("día restante", idioma) : t("días restantes", idioma)}). ${t("Suscríbete para asegurar tu continuidad sin interrupciones.", idioma)}`
+                    ? `${t("Estás en tu prueba de 3 días", idioma)} (${diasRestantesPrueba} ${diasRestantesPrueba === 1 ? t("día restante", idioma) : t("días restantes", idioma)}). ${t("Suscríbete para asegurar tu continuidad sin interrupciones.", idioma)}`
                     : t("Descubre el camino definitivo de bienestar emocional con nuestro acceso completo sin límites.", idioma)
                 }
               </p>
@@ -4538,7 +4539,7 @@ function ScreenInicio({ seleccion, toggleSel, onNext, nombre, apodo, onBorrarPru
           </div>
         ) : (
           <>
-            {/* 2. Usuario en período de prueba gratuito (7 días) */}
+            {/* 2. Usuario en período de prueba gratuito (3 días) */}
             {enPruebaActiva && (
               <div style={{
                 background: "linear-gradient(135deg, rgba(111, 168, 146, 0.16) 0%, rgba(63, 107, 91, 0.08) 100%)",
@@ -4557,12 +4558,12 @@ function ScreenInicio({ seleccion, toggleSel, onNext, nombre, apodo, onBorrarPru
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <span style={{ fontSize: 20 }}>{diaPruebaActual >= 7 ? "⏳" : diaPruebaActual >= 2 ? "🌿" : "🌱"}</span>
+                  <span style={{ fontSize: 20 }}>{diaPruebaActual >= 3 ? "⏳" : diaPruebaActual === 2 ? "🌿" : "🌱"}</span>
                   <div>
-                    <p style={{ margin: 0, fontSize: 12.5, fontWeight: 700, color: diaPruebaActual >= 7 ? "#b45309" : diaPruebaActual >= 2 ? "#166534" : SAGE_DARK }}>
-                      {diaPruebaActual >= 7
-                        ? t("Día 7 de 7 · ¡Último día de prueba!", idioma)
-                        : `${t("Día", idioma) || "Día"} ${diaPruebaActual} de 7 · ${t("Prueba activa", idioma) || "Prueba activa"} (${diasRestantesPrueba} ${diasRestantesPrueba === 1 ? t("día restante", idioma) : t("días restantes", idioma)})`}
+                    <p style={{ margin: 0, fontSize: 12.5, fontWeight: 700, color: diaPruebaActual >= 3 ? "#b45309" : diaPruebaActual === 2 ? "#166534" : SAGE_DARK }}>
+                      {diaPruebaActual >= 3
+                        ? t("Día 3 de 3 · ¡Último día de prueba!", idioma)
+                        : `${t("Día", idioma) || "Día"} ${diaPruebaActual} de 3 · ${t("Prueba activa", idioma) || "Prueba activa"} (${diasRestantesPrueba} ${diasRestantesPrueba === 1 ? t("día restante", idioma) : t("días restantes", idioma)})`}
                     </p>
                     <p style={{ margin: 0, fontSize: 11, color: MUTED }}>
                       {t("Pasa a adquirir tu suscripción para mantener todo tu avance", idioma)}
@@ -4577,7 +4578,7 @@ function ScreenInicio({ seleccion, toggleSel, onNext, nombre, apodo, onBorrarPru
                     else if (onVerPlanes) onVerPlanes();
                   }}
                   style={{
-                    background: diaPruebaActual >= 7 ? "#d97706" : diaPruebaActual >= 2 ? "#15803d" : "#7c3aed",
+                    background: diaPruebaActual >= 3 ? "#d97706" : diaPruebaActual === 2 ? "#15803d" : "#7c3aed",
                     color: "#ffffff",
                     border: "none",
                     borderRadius: 999,
@@ -4618,7 +4619,7 @@ function ScreenInicio({ seleccion, toggleSel, onNext, nombre, apodo, onBorrarPru
                   <span style={{ fontSize: 22 }}>🔒</span>
                   <div>
                     <p style={{ margin: 0, fontSize: 12.5, fontWeight: 700, color: "#991b1b" }}>
-                      {t("Has cumplido tus 7 días de prueba", idioma)}
+                      {t("Has cumplido tus 3 días de prueba", idioma)}
                     </p>
                     <p style={{ margin: 0, fontSize: 11, color: "#7f1d1d" }}>
                       {t("Adquiere tu suscripción para continuar accediendo a todos los módulos", idioma)}
@@ -8224,10 +8225,10 @@ const PLANES_PAGO = [
     nombre: "Prueba",
     precio: "Gratis",
     precioUSD: "",
-    periodo: "7 días",
-    resumen: "Siete días para conocer la app. Comienza tu proceso de sanación y autoconocimiento con acceso completo a los módulos.",
+    periodo: "3 días",
+    resumen: "Tres días para conocer la app. Comienza tu proceso de sanación y autoconocimiento con acceso completo a los módulos.",
     incluye: [
-      "Acceso completo por 7 días",
+      "Acceso completo por 3 días",
       "Reto de 21 días (comienza tu proceso)",
       "Herramientas de calma sin límite",
       "Perspectivas de bienestar",
@@ -8235,7 +8236,7 @@ const PLANES_PAGO = [
     noIncluye: [
       "Directorio de especialistas",
     ],
-    notaPago: "Disfruta de 7 días de acceso completo desde tu registro.",
+    notaPago: "Disfruta de 3 días gratis. Al 4° día se debita automáticamente si eliges suscribirte.",
     destacado: false,
   },
   {
@@ -8286,7 +8287,7 @@ function ScreenPostRegistro({ onNext, idioma }) {
     },
     {
       title: t("Profundiza en tu proceso", idioma),
-      desc: t("Disfruta de tus 7 días de prueba completa. Nuestra suscripción Premium te ofrece acompañamiento continuo, análisis emocionales completos y acceso permanente a todos los días del reto.", idioma),
+      desc: t("Disfruta de tus 3 días de prueba completa. Nuestra suscripción Premium te ofrece acompañamiento continuo, análisis emocionales completos y acceso permanente a todos los días del reto.", idioma),
       icon: "🌱"
     },
     {
@@ -8329,9 +8330,10 @@ function ScreenPostRegistro({ onNext, idioma }) {
   );
 }
 
-function ScreenPaywall({ onPagar, onSaltar, onBack, idioma, pruebaExpirada = false, enPruebaActiva = false, diasRestantesPrueba = 0, onRestaurarCompras = null, currentUser = null, onRequerirAuth = null, onVerLegal = null }) {
+function ScreenPaywall({ onPagar, onSaltar, onBack, idioma, pruebaExpirada = false, enPruebaActiva = false, diasRestantesPrueba = 0, onRestaurarCompras = null, currentUser = null, onRequerirAuth = null, onVerLegal = null, planActivo = null, haUsadoPrueba = false }) {
   const [planElegido, setPlanElegido] = useState(pruebaExpirada ? "anual" : "anual");
   const [verDetalles, setVerDetalles] = useState(false);
+  const [modalSubModo, setModalSubModo] = useState(null);
   const esApple = esPlataformaIos();
   const planesDisponibles = obtenerPlanesPagoPorPlataforma(esApple);
   const plan = planesDisponibles.find((p) => p.id === planElegido) || planesDisponibles[2];
@@ -8406,10 +8408,38 @@ function ScreenPaywall({ onPagar, onSaltar, onBack, idioma, pruebaExpirada = fal
             </span>
             <span style={{ width: 3, height: 3, borderRadius: "50%", background: "#94a3b8" }} />
             <span style={{ fontSize: 10.5, color: "#64748b" }}>
-              {t("7 días gratis · Cancela en 1 toque", idioma)}
+              {t("3 días gratis · Cancela en 1 toque", idioma)}
             </span>
           </div>
         </div>
+
+        {/* Banner informativo si el usuario ya cuenta con una suscripción paga activa */}
+        {planActivo && (
+          <div style={{
+            background: planActivo === "anual" ? "#fef2f2" : "#f0f9ff",
+            border: `1.5px solid ${planActivo === "anual" ? "#fecaca" : "#bae6fd"}`,
+            borderRadius: 16,
+            padding: "12px 15px",
+            marginBottom: 14,
+            display: "flex",
+            alignItems: "flex-start",
+            gap: 10
+          }}>
+            <Lock size={17} color={planActivo === "anual" ? "#dc2626" : "#0284c7"} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div style={{ flex: 1 }}>
+              <p style={{ fontSize: 12.5, fontWeight: 800, color: planActivo === "anual" ? "#991b1b" : "#0c4a6e", margin: "0 0 2px" }}>
+                {planActivo === "anual"
+                  ? (t("Ya cuentas con una suscripción Anual activa", idioma) || "Ya cuentas con una suscripción Anual activa")
+                  : (t("Ya cuentas con una suscripción Mensual activa", idioma) || "Ya cuentas con una suscripción Mensual activa")}
+              </p>
+              <p style={{ fontSize: 11.5, color: planActivo === "anual" ? "#7f1d1d" : "#0369a1", margin: 0, lineHeight: 1.4 }}>
+                {planActivo === "anual"
+                  ? (t("Tienes acceso total vigente. Para cancelar tu suscripción anual debes solicitarlo directamente en Apple App Store.", idioma) || "Tienes acceso total vigente. Para cancelarla debes hacerlo directamente desde la tienda.")
+                  : (t("Puedes cambiar al Plan Anual (se cancelará tu mensualidad y se activará el plan anual) o gestionar tu plan en la tienda.", idioma) || "Puedes cambiar al Plan Anual o gestionar tu plan en la tienda.")}
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Notificación nativa de cuenta requerida si el usuario no ha iniciado sesión */}
         {!estaAutenticado && (
@@ -8442,7 +8472,7 @@ function ScreenPaywall({ onPagar, onSaltar, onBack, idioma, pruebaExpirada = fal
                 {t("Cuenta requerida para continuar", idioma)}
               </p>
               <p style={{ fontSize: 11.5, color: "#6e3b2e", margin: 0, lineHeight: 1.35 }}>
-                {t("Regístrate o inicia sesión para poder activar tus 7 días de prueba gratuita o proceder a pagar tu suscripción.", idioma)}
+                {t("Regístrate o inicia sesión para poder activar tus 3 días de prueba gratuita o proceder a pagar tu suscripción.", idioma)}
               </p>
             </div>
           </div>
@@ -8903,6 +8933,20 @@ function ScreenPaywall({ onPagar, onSaltar, onBack, idioma, pruebaExpirada = fal
             transition: "all 0.2s"
           }}
           onClick={() => {
+            // Regla 1: Si tiene Plan Anual activo -> bloquear cualquier cambio o nueva compra; solo cancelación por tienda
+            if (planActivo === "anual") {
+              setModalSubModo("anual_bloqueado");
+              return;
+            }
+            // Regla 2: Si tiene Plan Mensual activo -> avisar y permitir solo cambiar al Plan Anual (cancelando mensual)
+            if (planActivo === "mensual") {
+              if (planElegido === "anual") {
+                setModalSubModo("cambiar_mensual_a_anual");
+              } else {
+                setModalSubModo("mensual_ya_activo");
+              }
+              return;
+            }
             if (esGratisPlan && pruebaExpirada) {
               setPlanElegido("anual");
               return;
@@ -8913,17 +8957,34 @@ function ScreenPaywall({ onPagar, onSaltar, onBack, idioma, pruebaExpirada = fal
               }
               return;
             }
+            // Regla 3: Si no ha usado los 3 días de prueba y elige Mensual o Anual -> informar prueba de 3 días con débito automático el 4° día
+            if (!esGratisPlan && !haUsadoPrueba) {
+              setModalSubModo("prueba_3_dias");
+              return;
+            }
             onPagar(planElegido);
           }}
         >
-          {esGratisPlan ? (
+          {planActivo === "anual" ? (
+            <>
+              <Lock size={16} /> {t("Ya tienes el Plan Anual activo", idioma) || "Ya tienes el Plan Anual activo"}
+            </>
+          ) : planActivo === "mensual" && planElegido === "anual" ? (
+            <>
+              {t("Cambiar al Plan Anual", idioma) || "Cambiar al Plan Anual"} · {plan.precio}
+            </>
+          ) : planActivo === "mensual" && planElegido === "mensual" ? (
+            <>
+              <ShieldCheck size={16} /> {t("Plan Mensual ya activo", idioma) || "Plan Mensual ya activo"}
+            </>
+          ) : esGratisPlan ? (
             pruebaExpirada ? (
               <>
-                <Compass size={16} /> {t("Prueba de 7 días agotada · Elige un plan", idioma)}
+                <Compass size={16} /> {t("Prueba de 3 días agotada · Elige un plan", idioma)}
               </>
             ) : (
               <>
-                <Compass size={16} /> {t("Comenzar prueba gratuita de 7 días", idioma)}
+                <Compass size={16} /> {t("Comenzar prueba gratuita de 3 días", idioma)}
               </>
             )
           ) : (
@@ -8932,6 +8993,24 @@ function ScreenPaywall({ onPagar, onSaltar, onBack, idioma, pruebaExpirada = fal
             </>
           )}
         </button>
+
+        <ModalConfirmacionSuscripcion
+          modo={modalSubModo}
+          planNombre={t(plan.nombre, idioma) || plan.nombre}
+          planPrecio={plan.precio}
+          idioma={idioma}
+          onClose={() => setModalSubModo(null)}
+          onCambiarAAnual={() => {
+            setModalSubModo(null);
+            setPlanElegido("anual");
+            setTimeout(() => setModalSubModo("cambiar_mensual_a_anual"), 60);
+          }}
+          onConfirmar={() => {
+            const target = modalSubModo === "cambiar_mensual_a_anual" ? "anual" : planElegido;
+            setModalSubModo(null);
+            onPagar(target);
+          }}
+        />
 
         <button
           className="ss-btn ss-btn-ghost"
@@ -9005,7 +9084,7 @@ function ScreenPaywall({ onPagar, onSaltar, onBack, idioma, pruebaExpirada = fal
   );
 }
 
-function ScreenPago({ plan, onConfirmar, onBack, idioma, currentUser = null, onRestaurarCompras = null, onRequerirAuth = null }) {
+function ScreenPago({ plan, onConfirmar, onBack, idioma, currentUser = null, onRestaurarCompras = null, onRequerirAuth = null, planActivo = null, haUsadoPrueba = false }) {
   const activeAuth = auth?.currentUser;
   const targetUser = (currentUser?.uid && !currentUser.uid.startsWith("play_user_")) ? currentUser : activeAuth;
   const estaAutenticado = !!targetUser?.uid;
@@ -9016,13 +9095,29 @@ function ScreenPago({ plan, onConfirmar, onBack, idioma, currentUser = null, onR
   const [paso, setPaso] = useState("preparado"); // "preparado" | "procesando" | "completado"
   const [mensajePlayProgreso, setMensajePlayProgreso] = useState("");
   const [orderIdGenerado, setOrderIdGenerado] = useState("");
+  const [modalBloqueoModo, setModalBloqueoModo] = useState(null);
 
   const skuInfo = obtenerConfiguracionSku(plan.id, esApple);
   const usuarioEmail = targetUser?.email || (estaAutenticado ? "usuario@gmail.com" : t("Sin cuenta iniciada", idioma));
+  const bloqueoPorAnualActivo = planActivo === "anual";
+  const esCambioMensualAAnual = planActivo === "mensual" && plan.id === "anual";
+  const esMensualRepetido = planActivo === "mensual" && plan.id === "mensual";
 
   const handleSuscribirse = async () => {
     setErrorPago("");
     setAvisoPlayStore("");
+
+    // Blindaje estricto: con suscripción Anual activa no se permite comprar ni cambiar plan
+    if (bloqueoPorAnualActivo) {
+      setModalBloqueoModo("anual_bloqueado");
+      return;
+    }
+
+    // Blindaje: evitar recompra duplicada del mismo Plan Mensual activo
+    if (esMensualRepetido) {
+      setModalBloqueoModo("mensual_ya_activo");
+      return;
+    }
 
     if (!estaAutenticado) {
       if (onRequerirAuth) {
@@ -9110,7 +9205,7 @@ function ScreenPago({ plan, onConfirmar, onBack, idioma, currentUser = null, onR
     t("Cartas astral, natal y azteca completas con análisis profundo", idioma),
     t("Frecuencias sonoras solfeo y ejercicios somáticos guiados", idioma),
     t("Directorio completo de especialistas en salud y bienestar", idioma),
-    t("Primeros 7 días sin costo · Cancela en cualquier momento sin penalizaciones", idioma)
+    t("Primeros 3 días sin costo · Cobro automático el 4° día si no cancelas antes", idioma)
   ];
 
   if (paso === "procesando") {
@@ -9238,7 +9333,7 @@ function ScreenPago({ plan, onConfirmar, onBack, idioma, currentUser = null, onR
             justifyContent: "space-between"
           }}>
             <span style={{ fontSize: 11.5, color: plan.id === "anual" ? "#8a3a20" : SAGE_DARK, fontWeight: 700 }}>
-              ✨ {t("7 días de prueba gratis incluidos", idioma)}
+              ✨ {t("3 días de prueba gratis incluidos", idioma)}
             </span>
             <span style={{ fontSize: 10.5, color: MUTED }}>
               {t("Sin cobro inicial", idioma)}
@@ -9297,15 +9392,93 @@ function ScreenPago({ plan, onConfirmar, onBack, idioma, currentUser = null, onR
               </p>
               <p style={{ fontSize: 10.5, color: "#64748b", margin: "2px 0 0", lineHeight: 1.3 }}>
                 {esApple
-                  ? (t("Para asociar tu suscripción de Apple y tus 7 días de prueba de forma segura a tu cuenta.", idioma) || "Para asociar tu suscripción de Apple y tus 7 días de prueba de forma segura a tu cuenta.")
-                  : t("Para asociar tu suscripción de Google Play y tus 7 días de prueba de forma segura a tu cuenta.", idioma)}
+                  ? (t("Para asociar tu suscripción de Apple y tus 3 días de prueba de forma segura a tu cuenta.", idioma) || "Para asociar tu suscripción de Apple y tus 3 días de prueba de forma segura a tu cuenta.")
+                  : t("Para asociar tu suscripción de Google Play y tus 3 días de prueba de forma segura a tu cuenta.", idioma)}
               </p>
             </div>
           </div>
         )}
 
+        {/* Aviso transparente de cobro automático al 4° día o cambio de suscripción */}
+        {bloqueoPorAnualActivo ? (
+          <div style={{
+            background: "#fef2f2",
+            border: "1.5px solid #fecaca",
+            borderRadius: 14,
+            padding: "13px 15px",
+            marginBottom: 14
+          }}>
+            <p style={{ fontSize: 12.5, fontWeight: 800, color: "#991b1b", margin: "0 0 4px" }}>
+              🔒 {t("Ya cuentas con una suscripción Anual activa", idioma) || "Ya cuentas con una suscripción Anual activa"}
+            </p>
+            <p style={{ fontSize: 11.5, color: "#7f1d1d", margin: 0, lineHeight: 1.45 }}>
+              {esApple
+                ? (t("No es posible adquirir otro plan mientras tu Plan Anual esté vigente. Si deseas cancelarlo, solicítalo directamente desde Apple App Store.", idioma) || "No es posible adquirir otro plan mientras tu Plan Anual esté vigente. Solicita la cancelación directamente desde Apple App Store.")
+                : (t("No es posible adquirir otro plan mientras tu Plan Anual esté vigente. Si deseas cancelarlo, solicítalo directamente desde Google Play Store.", idioma) || "No es posible adquirir otro plan mientras tu Plan Anual esté vigente. Solicita la cancelación desde Google Play Store.")}
+            </p>
+          </div>
+        ) : esCambioMensualAAnual ? (
+          <div style={{
+            background: "#f0f9ff",
+            border: "1.5px solid #bae6fd",
+            borderRadius: 14,
+            padding: "12px 14px",
+            marginBottom: 14
+          }}>
+            <p style={{ fontSize: 12, fontWeight: 800, color: "#0c4a6e", margin: "0 0 3px" }}>
+              🔄 {t("Cambio de Plan Mensual a Plan Anual", idioma) || "Cambio de Plan Mensual a Plan Anual"}
+            </p>
+            <p style={{ fontSize: 11.5, color: "#0369a1", margin: 0, lineHeight: 1.45 }}>
+              {t("Al confirmar en la tienda, se cancelará tu suscripción Mensual actual y quedará activo tu Plan Anual.", idioma) || "Al confirmar en la tienda, se cancelará tu suscripción Mensual actual y quedará activo tu Plan Anual."}
+            </p>
+          </div>
+        ) : !haUsadoPrueba && !planActivo ? (
+          <div style={{
+            background: "#fffbeb",
+            border: "1.5px solid #fde68a",
+            borderRadius: 14,
+            padding: "11px 14px",
+            marginBottom: 14
+          }}>
+            <p style={{ fontSize: 11.5, color: "#92400e", margin: 0, lineHeight: 1.45 }}>
+              <strong>{t("Prueba gratis de 3 días:", idioma) || "Prueba gratis de 3 días:"}</strong>{" "}
+              {`${t("Al cumplirse los 3 días (a partir del 4° día), se debitará automáticamente", idioma) || "Al cumplirse los 3 días (a partir del 4° día), se debitará automáticamente"} ${plan.precio} ${t("a tu tarjeta asociada si no cancelas antes.", idioma) || "a tu tarjeta asociada si no cancelas antes."}`}
+            </p>
+          </div>
+        ) : null}
+
         {/* Botón Principal de Suscripción */}
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {bloqueoPorAnualActivo ? (
+            <button
+              type="button"
+              onClick={() => {
+                const url = obtenerUrlGestionGooglePlay("suelta_sub_annual");
+                try { window.open(url, "_blank", "noopener,noreferrer"); } catch (_) { window.location.href = url; }
+              }}
+              style={{
+                width: "100%",
+                background: "#1e293b",
+                border: "none",
+                borderRadius: 24,
+                padding: "15px 20px",
+                color: "white",
+                fontSize: 14.5,
+                fontWeight: 800,
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 8
+              }}
+            >
+              <span>
+                {esApple
+                  ? (t("Solicitar cancelación en Apple App Store", idioma) || "Solicitar cancelación en Apple App Store")
+                  : (t("Solicitar cancelación en Google Play Store", idioma) || "Solicitar cancelación en Google Play Store")}
+              </span>
+            </button>
+          ) : (
           <button
             onClick={handleSuscribirse}
             style={{
@@ -9334,9 +9507,11 @@ function ScreenPago({ plan, onConfirmar, onBack, idioma, currentUser = null, onR
               <>
                 <GooglePlayIcon size={18} />
                 <span>
-                  {esApple
-                    ? (t("Suscribirse con Apple In-App Purchase", idioma) || "Suscribirse con Apple In-App Purchase")
-                    : t("Suscribirse con Google Play", idioma)}
+                  {esCambioMensualAAnual
+                    ? (t("Cambiar al Plan Anual (cancelar mensual)", idioma) || "Cambiar al Plan Anual (cancelar mensual)")
+                    : esApple
+                      ? (t("Suscribirse con Apple In-App Purchase", idioma) || "Suscribirse con Apple In-App Purchase")
+                      : t("Suscribirse con Google Play", idioma)}
                 </span>
               </>
             ) : (
@@ -9346,6 +9521,15 @@ function ScreenPago({ plan, onConfirmar, onBack, idioma, currentUser = null, onR
               </>
             )}
           </button>
+          )}
+
+          <ModalConfirmacionSuscripcion
+            modo={modalBloqueoModo}
+            planNombre={t(plan.nombre, idioma) || plan.nombre}
+            planPrecio={plan.precio}
+            idioma={idioma}
+            onClose={() => setModalBloqueoModo(null)}
+          />
 
           <p style={{ fontSize: 10.5, color: "#64748b", textAlign: "center", margin: "4px 0 0", lineHeight: 1.4 }}>
             {esApple
@@ -11724,7 +11908,7 @@ const HUB_ITEMS = HUB_ITEMS_BASE;
 const TABLA_PLANES = [
   { feature: "Reto de 21 días", prueba: true, mensual: true, anual: true },
   { feature: "Herramientas de calma", prueba: true, mensual: true, anual: true },
-  { feature: "Perspectivas", prueba: "Todas (7 días)", mensual: "Todas", anual: "Todas" },
+  { feature: "Perspectivas", prueba: "Todas (3 días)", mensual: "Todas", anual: "Todas" },
   { feature: "Diario de bienestar", prueba: true, mensual: true, anual: true },
   { feature: "Especialistas", prueba: false, mensual: false, anual: true },
 ];
@@ -11746,7 +11930,7 @@ function ScreenHub({ onSelect, onDiario, planPago, esPremium = false, enPruebaAc
 
         {pruebaExpirada && !tieneAccesoCompleto && (
           <div style={{ background: "#fff3ef", border: "1px solid #f0c4bb", borderRadius: 12, padding: "10px 12px", marginBottom: 14, fontSize: 11.5, color: "#8a3a20", lineHeight: 1.4 }}>
-            {t("Tu período de prueba de 7 días ha culminado. Adquiere una suscripción para desbloquear todas las perspectivas.", idioma)}
+            {t("Tu período de prueba de 3 días ha culminado. Adquiere una suscripción para desbloquear todas las perspectivas.", idioma)}
           </div>
         )}
 
@@ -19314,7 +19498,7 @@ export default function SueltaPrototipo() {
   const [retoCompletados, setRetoCompletados] = useState(estadoGuardado.retoCompletados || []);
   const [retoHistorial, setRetoHistorial] = useState(estadoGuardado.retoHistorial || {});
   const [retoCompletadosFechas, setRetoCompletadosFechas] = useState(estadoGuardado.retoCompletadosFechas || {});
-  const DIAS_PRUEBA_TOTAL = 7;
+  const DIAS_PRUEBA_TOTAL = 3;
   const MS_POR_DIA = 24 * 60 * 60 * 1000;
   const DURACION_PRUEBA_MS = DIAS_PRUEBA_TOTAL * MS_POR_DIA;
   const ADMIN_MASTER_EMAIL = "sebastianmillan2002@gmail.com";
@@ -22136,6 +22320,8 @@ export default function SueltaPrototipo() {
               {stage === "paywall" && (
                 <ScreenPaywall
                   currentUser={currentUser}
+                  planActivo={tieneSuscripcionActiva && (planPago === "mensual" || planPago === "anual") ? planPago : null}
+                  haUsadoPrueba={pruebaExpirada || tieneSuscripcionActiva}
                   onRequerirAuth={solicitarAutenticacionParaPago}
                   onPagar={(plan) => {
                     if (!currentUser && !auth?.currentUser) {
@@ -22169,6 +22355,8 @@ export default function SueltaPrototipo() {
                 <ScreenPago
                   plan={obtenerPlanesPagoPorPlataforma(esPlataformaIos()).find((p) => p.id === planPendiente) || PLANES_PAGO[2]}
                   currentUser={currentUser}
+                  planActivo={tieneSuscripcionActiva && (planPago === "mensual" || planPago === "anual") ? planPago : null}
+                  haUsadoPrueba={pruebaExpirada || tieneSuscripcionActiva}
                   onRequerirAuth={solicitarAutenticacionParaPago}
                   onRestaurarCompras={() => {
                     if (!currentUser && !auth?.currentUser) {
