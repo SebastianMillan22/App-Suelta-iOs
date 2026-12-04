@@ -64,7 +64,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Suelta necesita acceso a tu cámara para capturar fotos de perfil y acompañar tus registros de bienestar.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Suelta necesita acceso a tu micrófono para notas de voz en tu diario emocional y prácticas de calma.</string>
+	<string>Suelta necesita acceso a tu micrófono para dictado por voz en tu diario emocional y prácticas de calma.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Suelta necesita acceso al reconocimiento de voz para transcribir tus reflexiones en el diario emocional y tus historias.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Suelta necesita acceso a tu galería para seleccionar imágenes en tu diario y perfil.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

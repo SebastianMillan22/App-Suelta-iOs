@@ -1,7 +1,7 @@
 {
   "name": "suelta",
   "private": true,
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Suelta (Health Motion) — app de bienestar emocional con biodescodificación, Nueva Medicina Germánica, cartas natal/astral/azteca y constelaciones familiares. Un producto de LA ^ VACHE.",
   "type": "module",
   "scripts": {

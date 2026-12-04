@@ -91,10 +91,10 @@ export default function SideNavDrawer({
       return idioma === "en" ? "Premium Member" : idioma === "fr" ? "Membre Premium" : idioma === "it" ? "Membro Premium" : "Miembro Premium";
     }
     if (enPruebaActiva) {
-      return idioma === "en" ? `🌱 Day ${diaPruebaActual}/3 (${diasRestantesPrueba}d left)` : idioma === "fr" ? `🌱 Jour ${diaPruebaActual}/3 (${diasRestantesPrueba}j restants)` : idioma === "it" ? `🌱 Giorno ${diaPruebaActual}/3 (${diasRestantesPrueba}g restanti)` : `🌱 Prueba · Día ${diaPruebaActual}/3 (${diasRestantesPrueba}d restantes)`;
+      return idioma === "en" ? `🌱 Day ${diaPruebaActual}/7 (${diasRestantesPrueba}d left)` : idioma === "fr" ? `🌱 Jour ${diaPruebaActual}/7 (${diasRestantesPrueba}j restants)` : idioma === "it" ? `🌱 Giorno ${diaPruebaActual}/7 (${diasRestantesPrueba}g restanti)` : `🌱 Prueba · Día ${diaPruebaActual}/7 (${diasRestantesPrueba}d restantes)`;
     }
     if (pruebaExpirada) {
-      return idioma === "en" ? "🔒 3 Days Ended" : idioma === "fr" ? "🔒 3 Jours Terminés" : idioma === "it" ? "🔒 3 Giorni Conclusi" : "🔒 3 días cumplidos";
+      return idioma === "en" ? "🔒 7 Days Ended" : idioma === "fr" ? "🔒 7 Jours Terminés" : idioma === "it" ? "🔒 7 Giorni Conclusi" : "🔒 7 días cumplidos";
     }
     return idioma === "en" ? "Wellness Journey" : idioma === "fr" ? "Espace Bien-être" : idioma === "it" ? "Viaggio Benessere" : "Caminante de bienestar";
   };
@@ -564,9 +564,9 @@ export default function SideNavDrawer({
           >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={{ fontSize: 14 }}>{diaPruebaActual === 3 ? "⏳" : diaPruebaActual === 2 ? "🌿" : "🌱"}</span>
+                <span style={{ fontSize: 14 }}>{diaPruebaActual >= 7 ? "⏳" : diaPruebaActual >= 2 ? "🌿" : "🌱"}</span>
                 <span style={{ fontSize: 12, fontWeight: 700, color: "#fff" }}>
-                  {`Prueba: Día ${diaPruebaActual} de 3`}
+                  {`Prueba: Día ${diaPruebaActual} de 7`}
                 </span>
               </div>
               <span style={{ fontSize: 10, background: "rgba(255, 255, 255, 0.2)", color: "#fff", padding: "2px 6px", borderRadius: 99, fontWeight: 700 }}>
@@ -591,7 +591,7 @@ export default function SideNavDrawer({
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <span style={{ fontSize: 14 }}>🔒</span>
               <span style={{ fontSize: 12, fontWeight: 700, color: "#fee2e2" }}>
-                {t("Has cumplido tus 3 días de prueba", idioma)}
+                {t("Has cumplido tus 7 días de prueba", idioma)}
               </span>
             </div>
             <button

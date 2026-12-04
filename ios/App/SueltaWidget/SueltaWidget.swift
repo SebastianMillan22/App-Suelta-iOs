@@ -68,7 +68,7 @@ struct SueltaWidgetEntryView: View {
     let colorTextoOscuro = Color(red: 0.106, green: 0.173, blue: 0.141)
 
     var body: some View {
-        ZStack {
+        let contenido = ZStack {
             colorCrema
 
             switch family {
@@ -79,6 +79,13 @@ struct SueltaWidgetEntryView: View {
             default:
                 vistaMediana
             }
+        }
+
+        if #available(iOS 17.0, *) {
+            contenido
+                .containerBackground(colorCrema, for: .widget)
+        } else {
+            contenido
         }
     }
 

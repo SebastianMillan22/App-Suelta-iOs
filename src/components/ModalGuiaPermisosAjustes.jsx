@@ -32,8 +32,17 @@ export function ModalGuiaPermisosAjustes({
   const abrirAjustesDispositivo = async () => {
     setAbriendo(true);
     try {
-      // 1. En iOS, abrir app-settings: lleva directamente a Ajustes > Suelta
+      // 1. En iOS, abrir los Ajustes nativos de la app mediante SueltaSpeechPlugin o app-settings:
       if (esDispositivoIos) {
+        if (window.Capacitor?.Plugins?.SueltaSpeech?.openAppSettings) {
+          try {
+            const res = await window.Capacitor.Plugins.SueltaSpeech.openAppSettings();
+            if (res?.opened) {
+              setTimeout(() => setAbriendo(false), 1200);
+              return;
+            }
+          } catch (_) {}
+        }
         if (window.Capacitor?.Plugins?.App?.openUrl) {
           try {
             await window.Capacitor.Plugins.App.openUrl({ url: "app-settings:" });
@@ -160,8 +169,8 @@ export function ModalGuiaPermisosAjustes({
       motivo: t("El micrófono te permite expresarte y dictar tus historias, diario emocional y reflexiones de voz sin tener que escribir a mano.", idioma),
       pasos: esDispositivoIos ? [
         t("Toca el botón 'Abrir Ajustes' abajo para ir a la configuración de Suelta en tu iPhone.", idioma),
-        t("En la lista de permisos de Suelta, activa el interruptor de 'Micrófono'.", idioma),
-        t("Regresa a Suelta para disfrutar del dictado por voz y notas de audio.", idioma)
+        t("En la lista de permisos de Suelta, activa 'Micrófono' y 'Reconocimiento de voz'.", idioma),
+        t("Regresa a Suelta para disfrutar del dictado por voz en tu diario y reflexiones.", idioma)
       ] : [
         t("Abre los Ajustes o Configuración de tu teléfono Android.", idioma),
         t("Ve a la sección 'Aplicaciones' (o 'Administrador de aplicaciones').", idioma),

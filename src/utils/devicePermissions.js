@@ -1,26 +1,52 @@
+import { Capacitor } from "@capacitor/core";
 import { dispararGuiaPermisos } from "./permisosEvents";
 import { solicitarPermisoNotificaciones } from "./nativeReminders.js";
 
-// Utilidad integral para gestión de permisos nativos de Cámara, Micrófono y Notificaciones en Android / Móvil
+function obtenerPluginSpeechIos() {
+  if (typeof window === "undefined") return null;
+  try {
+    if (Capacitor?.isNativePlatform?.() && Capacitor?.getPlatform?.() === "ios") {
+      return Capacitor?.Plugins?.SueltaSpeech || window.Capacitor?.Plugins?.SueltaSpeech || null;
+    }
+  } catch (_) {}
+  return null;
+}
+
+// Utilidad integral para gestión de permisos nativos de Cámara, Micrófono y Notificaciones en Android / iOS / Móvil
 
 export async function consultarPermisosDispositivo() {
+  const speechIos = obtenerPluginSpeechIos();
   const estado = {
     microfono: "prompt",
     camara: "prompt",
     notificaciones: "default",
     soportaMedia: typeof navigator !== "undefined" && !!navigator.mediaDevices,
-    soportaReconocimientoVoz: typeof window !== "undefined" && !!(window.SpeechRecognition || window.webkitSpeechRecognition)
+    soportaReconocimientoVoz: !!speechIos || (typeof window !== "undefined" && !!(window.SpeechRecognition || window.webkitSpeechRecognition))
   };
 
   if (typeof window === "undefined") return estado;
+
+  // En iOS nativo, consultar estado real desde SueltaSpeechPlugin (AVAudioSession + SFSpeechRecognizer)
+  if (speechIos && typeof speechIos.checkPermissions === "function") {
+    try {
+      const resIos = await speechIos.checkPermissions();
+      if (resIos?.granted) {
+        estado.microfono = "granted";
+      } else if (resIos?.microphone === "denied" || resIos?.speechRecognition === "denied") {
+        estado.microfono = "denied";
+      } else {
+        estado.microfono = "prompt";
+      }
+    } catch (_) {}
+  }
 
   // Notificaciones
   if ("Notification" in window) {
     estado.notificaciones = Notification.permission;
   }
 
-  // Permissions API si está disponible en Android
-  if (navigator.permissions && navigator.permissions.query) {
+  // Permissions API si está disponible en Android / Web
+  if (!speechIos && navigator.permissions && navigator.permissions.query) {
     try {
       const micQuery = await navigator.permissions.query({ name: "microphone" });
       if (micQuery) estado.microfono = micQuery.state;
@@ -35,8 +61,27 @@ export async function consultarPermisosDispositivo() {
   return estado;
 }
 
-// Solicitar permiso nativo de micrófono
+// Solicitar permiso nativo de micrófono (y Reconocimiento de Voz en iOS)
 export async function solicitarPermisoMicrofono() {
+  const speechIos = obtenerPluginSpeechIos();
+  if (speechIos && typeof speechIos.requestPermissions === "function") {
+    try {
+      const resIos = await speechIos.requestPermissions();
+      if (resIos?.granted) {
+        return { ok: true, metodo: "ios_native_speech" };
+      }
+      if (resIos?.microphone === "denied" || resIos?.speechRecognition === "denied") {
+        dispararGuiaPermisos("microfono");
+      }
+      return {
+        ok: false,
+        error: "Activa Micrófono y Reconocimiento de voz en Ajustes de iOS para Suelta."
+      };
+    } catch (err) {
+      console.warn("Aviso solicitando permiso nativo de micrófono iOS:", err);
+    }
+  }
+
   if (typeof navigator === "undefined" || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     // Fallback a SpeechRecognition
     const SR = typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);

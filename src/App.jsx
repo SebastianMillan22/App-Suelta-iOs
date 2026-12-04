@@ -61,10 +61,12 @@ import { ModalGuiaPermisosAjustes } from "./components/ModalGuiaPermisosAjustes.
 import { ModalSeleccionCuentaGoogle, guardarCuentaRecordadaLocal, eliminarCuentaRecordadaLocal } from "./components/ModalSeleccionCuentaGoogle.jsx";
 import { GuiaChecklistPasoAPaso, TarjetaChecklistInicio } from "./components/GuiaChecklistPasoAPaso.jsx";
 import { ModalPeriodoPruebaConstante } from "./components/ModalPeriodoPruebaConstante.jsx";
+import { BannerVerificacionCorreo } from "./components/BannerVerificacionCorreo.jsx";
+import { validarCorreoRegistro } from "./utils/emailValidation.js";
 import { useBloquearScrollFondo } from "./utils/useBloquearScrollFondo.js";
 
 import { auth, googleProvider, db, handleFirestoreError, OperationType } from "./firebase";
-import { signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, getAdditionalUserInfo, deleteUser } from "firebase/auth";
+import { signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, getAdditionalUserInfo, deleteUser } from "firebase/auth";
 import { AsYouType } from "libphonenumber-js";
 import { doc, setDoc, getDoc, deleteDoc, query, collection, where, getDocs } from "firebase/firestore";
 
@@ -2680,18 +2682,31 @@ function ScreenRegistro({ onNext, onBack, onVerLegal, form, setForm, aceptaTermi
   const [showPassword, setShowPassword] = useState(false);
   const [passwordRepetida, setPasswordRepetida] = useState("");
   const [emailError, setEmailError] = useState("");
+  const [emailSugerencia, setEmailSugerencia] = useState("");
 
   useEffect(() => { if (error) setLocalError(error); }, [error]);
 
   const handleEmailBlur = (e) => {
     const val = e.target.value;
-    if (val && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
-      setEmailError(t("El correo electrónico no es válido. Ej: nombre@correo.com", idioma));
+    if (!val) {
+      setEmailError("");
+      setEmailSugerencia("");
+      return;
+    }
+    const check = validarCorreoRegistro(val);
+    if (!check.valido) {
+      setEmailError(t(check.motivo, idioma) || check.motivo);
+      setEmailSugerencia(check.sugerencia || "");
     } else {
       setEmailError("");
+      setEmailSugerencia("");
+      if (check.emailNormalizado && check.emailNormalizado !== val) {
+        setForm((prev) => ({ ...prev, email: check.emailNormalizado }));
+      }
     }
   };
-  const valido = form.nombre && form.edad && form.sexo && (isGoogleAuth || (form.email && form.password && form.password === passwordRepetida && !emailError)) && aceptaTerminos;
+  const emailValidacionActual = isGoogleAuth ? { valido: true } : validarCorreoRegistro(form.email);
+  const valido = form.nombre && form.edad && form.sexo && (isGoogleAuth || (emailValidacionActual.valido && form.password && form.password === passwordRepetida && !emailError)) && aceptaTerminos;
   return (
     <div className="ss-fade" style={{ padding: "0 22px 26px", minHeight: "100%", display: "flex", flexDirection: "column" }}>
       <TopBar title={t("Registro", idioma)} onBack={onBack} step={1} pasos={PASOS_ONBOARDING} onIrPaso={onIrPaso} idioma={idioma} />
@@ -2750,10 +2765,38 @@ function ScreenRegistro({ onNext, onBack, onVerLegal, form, setForm, aceptaTermi
                 onChange={(e) => {
                   setForm({ ...form, email: e.target.value });
                   if (emailError) setEmailError("");
+                  if (emailSugerencia) setEmailSugerencia("");
                 }}
                 onBlur={handleEmailBlur}
               />
-              {emailError && <div style={{ color: "red", fontSize: 12, marginTop: 4 }}>{emailError}</div>}
+              {emailError && (
+                <div style={{ color: "#b91c1c", fontSize: 12, marginTop: 4, lineHeight: 1.35 }}>
+                  <div>{emailError}</div>
+                  {emailSugerencia && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForm((prev) => ({ ...prev, email: emailSugerencia }));
+                        setEmailError("");
+                        setEmailSugerencia("");
+                      }}
+                      style={{
+                        marginTop: 5,
+                        background: "#eef6f2",
+                        color: SAGE_DARK,
+                        border: `1px solid ${SAGE_TINT}`,
+                        borderRadius: 999,
+                        padding: "4px 10px",
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        cursor: "pointer"
+                      }}
+                    >
+                      {t("Usar", idioma) || "Usar"} {emailSugerencia}
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
             <div style={{ position: "relative" }}>
               <input
@@ -3043,7 +3086,7 @@ function ScreenPerfil({ nombre, email, planPago, datosPagoBasico, retoDiaActual,
                 ? (planPago === "anual"
                   ? t("✨ Suscripción Activa · Plan Anual", idioma)
                   : t("✨ Suscripción Activa · Plan Mensual", idioma))
-                : t("🌱 Modo Prueba (3 días)", idioma)}
+                : t("🌱 Modo Prueba (7 días)", idioma)}
             </span>
           </div>
         </div>
@@ -3094,12 +3137,12 @@ function ScreenPerfil({ nombre, email, planPago, datosPagoBasico, retoDiaActual,
           <div style={{
             background: pruebaExpirada
               ? "linear-gradient(135deg, rgba(239, 68, 68, 0.12) 0%, rgba(220, 38, 38, 0.05) 100%)"
-              : diaPruebaActual === 3
+              : diaPruebaActual >= 7
                 ? "linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)"
-                : diaPruebaActual === 2
+                : diaPruebaActual >= 2
                   ? "linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%)"
                   : "linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%)",
-            border: `1.5px solid ${pruebaExpirada ? "rgba(239, 68, 68, 0.3)" : diaPruebaActual === 3 ? "#fde68a" : diaPruebaActual === 2 ? "#86efac" : "#d8b4fe"}`,
+            border: `1.5px solid ${pruebaExpirada ? "rgba(239, 68, 68, 0.3)" : diaPruebaActual >= 7 ? "#fde68a" : diaPruebaActual >= 2 ? "#86efac" : "#d8b4fe"}`,
             borderRadius: 16,
             padding: "16px 18px",
             marginBottom: 20,
@@ -3109,18 +3152,16 @@ function ScreenPerfil({ nombre, email, planPago, datosPagoBasico, retoDiaActual,
             boxShadow: "0 2px 8px rgba(0,0,0,0.04)"
           }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <span style={{ fontSize: 24 }}>{pruebaExpirada ? "🔒" : diaPruebaActual === 3 ? "⏳" : diaPruebaActual === 2 ? "🌿" : "🌱"}</span>
+              <span style={{ fontSize: 24 }}>{pruebaExpirada ? "🔒" : diaPruebaActual >= 7 ? "⏳" : diaPruebaActual >= 2 ? "🌿" : "🌱"}</span>
               <div>
-                <h4 style={{ fontSize: 13.5, fontWeight: 700, color: pruebaExpirada ? "#991b1b" : diaPruebaActual === 3 ? "#92400e" : diaPruebaActual === 2 ? "#166534" : "#6b21a8", margin: 0 }}>
+                <h4 style={{ fontSize: 13.5, fontWeight: 700, color: pruebaExpirada ? "#991b1b" : diaPruebaActual >= 7 ? "#92400e" : diaPruebaActual >= 2 ? "#166534" : "#6b21a8", margin: 0 }}>
                   {pruebaExpirada
-                    ? t("Has cumplido tus 3 días de prueba", idioma)
-                    : diaPruebaActual === 3
-                      ? t("Día 3 de 3 · ¡Último día de prueba!", idioma)
-                      : diaPruebaActual === 2
-                        ? `${t("Día 2 de 3 · Acceso Premium de prueba", idioma)} (Queda 1 día)`
-                        : `${t("Día 1 de 3 · Acceso Premium de prueba", idioma)} (Quedan 2 días)`}
+                    ? t("Has cumplido tus 7 días de prueba", idioma)
+                    : diaPruebaActual >= 7
+                      ? t("Día 7 de 7 · ¡Último día de prueba!", idioma)
+                      : `${t("Día", idioma) || "Día"} ${diaPruebaActual} de 7 · ${t("Acceso Premium de prueba", idioma) || "Acceso Premium de prueba"} (${diasRestantesPrueba} ${diasRestantesPrueba === 1 ? t("día restante", idioma) : t("días restantes", idioma)})`}
                 </h4>
-                <p style={{ fontSize: 11.5, color: pruebaExpirada ? "#7f1d1d" : diaPruebaActual === 3 ? "#b45309" : diaPruebaActual === 2 ? "#15803d" : "#7c3aed", margin: 0 }}>
+                <p style={{ fontSize: 11.5, color: pruebaExpirada ? "#7f1d1d" : diaPruebaActual >= 7 ? "#b45309" : diaPruebaActual >= 2 ? "#15803d" : "#7c3aed", margin: 0 }}>
                   {pruebaExpirada
                     ? t("Tu período gratuito ha concluido. Adquiere tu suscripción para reactivar tu acceso.", idioma)
                     : t("Pasa a adquirir tu suscripción para mantener todo tu avance y acompañamiento continuo.", idioma)}
@@ -3136,7 +3177,7 @@ function ScreenPerfil({ nombre, email, planPago, datosPagoBasico, retoDiaActual,
                 else if (onVerSuscripcion) onVerSuscripcion();
               }}
               style={{
-                background: pruebaExpirada ? "#dc2626" : diaPruebaActual === 3 ? "#d97706" : diaPruebaActual === 2 ? "#15803d" : "#7c3aed",
+                background: pruebaExpirada ? "#dc2626" : diaPruebaActual >= 7 ? "#d97706" : diaPruebaActual >= 2 ? "#15803d" : "#7c3aed",
                 color: "white",
                 border: "none",
                 borderRadius: 12,
@@ -3840,13 +3881,13 @@ function ScreenSuscripcion({
                 {pruebaExpirada ? <Lock size={26} strokeWidth={2} /> : <Sparkles size={28} strokeWidth={2} />}
               </div>
               <h3 style={{ fontFamily: FONT_DISPLAY, fontSize: 18, fontWeight: 700, color: INK, margin: "0 0 6px" }}>
-                {pruebaExpirada ? t("Prueba de 3 días concluida", idioma) : enPruebaActiva ? t("Prueba gratuita de 3 días", idioma) : t("Desbloquea Suelta Premium", idioma)}
+                {pruebaExpirada ? t("Prueba de 7 días concluida", idioma) : enPruebaActiva ? t("Prueba gratuita de 7 días", idioma) : t("Desbloquea Suelta Premium", idioma)}
               </h3>
               <p style={{ fontSize: 13, color: MUTED, lineHeight: 1.45, margin: 0, maxWidth: 280, marginLeft: "auto", marginRight: "auto" }}>
                 {pruebaExpirada
-                  ? t("Tu período de prueba de 3 días ha finalizado. Elige un plan para continuar accediendo al reto, herramientas y perspectivas.", idioma)
+                  ? t("Tu período de prueba de 7 días ha finalizado. Elige un plan para continuar accediendo al reto, herramientas y perspectivas.", idioma)
                   : enPruebaActiva
-                    ? `${t("Estás en tu prueba de 3 días", idioma)} (${diasRestantesPrueba} ${diasRestantesPrueba === 1 ? t("día restante", idioma) : t("días restantes", idioma)}). ${t("Suscríbete para asegurar tu continuidad sin interrupciones.", idioma)}`
+                    ? `${t("Estás en tu prueba de 7 días", idioma)} (${diasRestantesPrueba} ${diasRestantesPrueba === 1 ? t("día restante", idioma) : t("días restantes", idioma)}). ${t("Suscríbete para asegurar tu continuidad sin interrupciones.", idioma)}`
                     : t("Descubre el camino definitivo de bienestar emocional con nuestro acceso completo sin límites.", idioma)
                 }
               </p>
@@ -4497,7 +4538,7 @@ function ScreenInicio({ seleccion, toggleSel, onNext, nombre, apodo, onBorrarPru
           </div>
         ) : (
           <>
-            {/* 2. Usuario en período de prueba gratuito (3 días) */}
+            {/* 2. Usuario en período de prueba gratuito (7 días) */}
             {enPruebaActiva && (
               <div style={{
                 background: "linear-gradient(135deg, rgba(111, 168, 146, 0.16) 0%, rgba(63, 107, 91, 0.08) 100%)",
@@ -4516,14 +4557,12 @@ function ScreenInicio({ seleccion, toggleSel, onNext, nombre, apodo, onBorrarPru
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <span style={{ fontSize: 20 }}>{diaPruebaActual === 3 ? "⏳" : diaPruebaActual === 2 ? "🌿" : "🌱"}</span>
+                  <span style={{ fontSize: 20 }}>{diaPruebaActual >= 7 ? "⏳" : diaPruebaActual >= 2 ? "🌿" : "🌱"}</span>
                   <div>
-                    <p style={{ margin: 0, fontSize: 12.5, fontWeight: 700, color: diaPruebaActual === 3 ? "#b45309" : diaPruebaActual === 2 ? "#166534" : SAGE_DARK }}>
-                      {diaPruebaActual === 3
-                        ? t("Día 3 de 3 · ¡Último día de prueba!", idioma)
-                        : diaPruebaActual === 2
-                          ? `${t("Día 2 de 3 · Prueba activa", idioma)} (${diasRestantesPrueba} ${diasRestantesPrueba === 1 ? t("día restante", idioma) : t("días restantes", idioma)})`
-                          : `${t("Día 1 de 3 · Prueba activa", idioma)} (${diasRestantesPrueba} ${diasRestantesPrueba === 1 ? t("día restante", idioma) : t("días restantes", idioma)})`}
+                    <p style={{ margin: 0, fontSize: 12.5, fontWeight: 700, color: diaPruebaActual >= 7 ? "#b45309" : diaPruebaActual >= 2 ? "#166534" : SAGE_DARK }}>
+                      {diaPruebaActual >= 7
+                        ? t("Día 7 de 7 · ¡Último día de prueba!", idioma)
+                        : `${t("Día", idioma) || "Día"} ${diaPruebaActual} de 7 · ${t("Prueba activa", idioma) || "Prueba activa"} (${diasRestantesPrueba} ${diasRestantesPrueba === 1 ? t("día restante", idioma) : t("días restantes", idioma)})`}
                     </p>
                     <p style={{ margin: 0, fontSize: 11, color: MUTED }}>
                       {t("Pasa a adquirir tu suscripción para mantener todo tu avance", idioma)}
@@ -4538,7 +4577,7 @@ function ScreenInicio({ seleccion, toggleSel, onNext, nombre, apodo, onBorrarPru
                     else if (onVerPlanes) onVerPlanes();
                   }}
                   style={{
-                    background: diaPruebaActual === 3 ? "#d97706" : diaPruebaActual === 2 ? "#15803d" : "#7c3aed",
+                    background: diaPruebaActual >= 7 ? "#d97706" : diaPruebaActual >= 2 ? "#15803d" : "#7c3aed",
                     color: "#ffffff",
                     border: "none",
                     borderRadius: 999,
@@ -4579,7 +4618,7 @@ function ScreenInicio({ seleccion, toggleSel, onNext, nombre, apodo, onBorrarPru
                   <span style={{ fontSize: 22 }}>🔒</span>
                   <div>
                     <p style={{ margin: 0, fontSize: 12.5, fontWeight: 700, color: "#991b1b" }}>
-                      {t("Has cumplido tus 3 días de prueba", idioma)}
+                      {t("Has cumplido tus 7 días de prueba", idioma)}
                     </p>
                     <p style={{ margin: 0, fontSize: 11, color: "#7f1d1d" }}>
                       {t("Adquiere tu suscripción para continuar accediendo a todos los módulos", idioma)}
@@ -4612,6 +4651,9 @@ function ScreenInicio({ seleccion, toggleSel, onNext, nombre, apodo, onBorrarPru
             )}
           </>
         )}
+
+        {/* Banner no bloqueante para verificación de correo en segundo plano */}
+        <BannerVerificacionCorreo idioma={idioma} />
 
         {/* Tarjeta interactiva de Guía Paso a Paso y Checklist */}
         <TarjetaChecklistInicio
@@ -4990,6 +5032,7 @@ function useDictado(onResult) {
   const [soportado, setSoportado] = useState(true);
   const [error, setError] = useState(null);
   const recRef = useRef(null);
+  const nativeListenersRef = useRef([]);
   const baseTextRef = useRef("");
   const committedTextRef = useRef("");
   const activeSessionFinalRef = useRef("");
@@ -4997,11 +5040,39 @@ function useDictado(onResult) {
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
 
+  const getNativeSpeechIos = () => {
+    if (typeof window === "undefined") return null;
+    try {
+      const cap = window.Capacitor;
+      if (cap?.isNativePlatform?.() && cap?.getPlatform?.() === "ios") {
+        return cap?.Plugins?.SueltaSpeech || null;
+      }
+    } catch (_) {}
+    return null;
+  };
+
+  const limpiarListenersNativos = async () => {
+    const lista = nativeListenersRef.current || [];
+    nativeListenersRef.current = [];
+    for (const handle of lista) {
+      try {
+        if (handle && typeof handle.remove === "function") {
+          await handle.remove();
+        }
+      } catch (_) {}
+    }
+  };
+
   useEffect(() => {
+    const nativeSpeech = getNativeSpeechIos();
     const SR = typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);
-    if (!SR) setSoportado(false);
+    if (!nativeSpeech && !SR) setSoportado(false);
     return () => {
       userWantsRecordingRef.current = false;
+      limpiarListenersNativos();
+      if (nativeSpeech && typeof nativeSpeech.stop === "function") {
+        try { nativeSpeech.stop(); } catch (_) {}
+      }
       if (recRef.current) {
         try { recRef.current.abort(); } catch (e) { }
         recRef.current = null;
@@ -5009,27 +5080,28 @@ function useDictado(onResult) {
     };
   }, []);
 
-  const detener = () => {
+  const detener = async () => {
     userWantsRecordingRef.current = false;
     setEscuchando(false);
+    const nativeSpeech = getNativeSpeechIos();
+    if (nativeSpeech && typeof nativeSpeech.stop === "function") {
+      try {
+        await nativeSpeech.stop();
+      } catch (_) {}
+      await limpiarListenersNativos();
+    }
     if (recRef.current) {
       try { recRef.current.stop(); } catch (e) { }
       recRef.current = null;
     }
   };
 
-  const toggle = (textoActual) => {
-    const SR = typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);
-    if (!SR) return;
+  const toggle = async (textoActual) => {
+    const nativeSpeech = getNativeSpeechIos();
 
     if (escuchando || userWantsRecordingRef.current) {
-      detener();
+      await detener();
       return;
-    }
-
-    if (recRef.current) {
-      try { recRef.current.abort(); } catch (e) { }
-      recRef.current = null;
     }
 
     setError(null);
@@ -5037,6 +5109,72 @@ function useDictado(onResult) {
     committedTextRef.current = "";
     activeSessionFinalRef.current = "";
     baseTextRef.current = textoActual ? textoActual.trim() : "";
+
+    // 1. iOS Nativo: usar SueltaSpeechPlugin (SFSpeechRecognizer + AVAudioEngine) para evitar bloqueo de WKWebView
+    if (nativeSpeech && typeof nativeSpeech.start === "function") {
+      try {
+        await limpiarListenersNativos();
+
+        const partialHandle = await nativeSpeech.addListener("speechPartial", (data) => {
+          const transcript = (data?.transcript || "").trim();
+          if (!transcript) return;
+          let textoCompleto = baseTextRef.current
+            ? fusionarTranscripcionSinDuplicados(baseTextRef.current, transcript)
+            : transcript;
+          textoCompleto = limpiarDuplicadosConsecutivos(textoCompleto);
+          if (textoCompleto.length > 0) {
+            const capitalizado = textoCompleto.charAt(0).toUpperCase() + textoCompleto.slice(1);
+            onResultRef.current?.(capitalizado);
+          }
+        });
+
+        const stateHandle = await nativeSpeech.addListener("speechState", (data) => {
+          if (data && data.listening === false) {
+            userWantsRecordingRef.current = false;
+            setEscuchando(false);
+          }
+        });
+
+        nativeListenersRef.current = [partialHandle, stateHandle];
+
+        const res = await nativeSpeech.start({ language: "es-ES" });
+        if (res && res.started) {
+          setEscuchando(true);
+          return;
+        }
+
+        await limpiarListenersNativos();
+        userWantsRecordingRef.current = false;
+        setEscuchando(false);
+
+        if (res?.errorCode === "permission_denied") {
+          setError("permiso");
+          dispararGuiaPermisos("microfono");
+        } else {
+          setError("sin_microfono");
+        }
+        return;
+      } catch (nativeErr) {
+        console.warn("Aviso iniciando dictado nativo iOS:", nativeErr);
+        await limpiarListenersNativos();
+        userWantsRecordingRef.current = false;
+        setEscuchando(false);
+        setError("sin_microfono");
+        return;
+      }
+    }
+
+    // 2. Android / Web: Web Speech API estándar
+    const SR = typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition);
+    if (!SR) {
+      userWantsRecordingRef.current = false;
+      return;
+    }
+
+    if (recRef.current) {
+      try { recRef.current.abort(); } catch (e) { }
+      recRef.current = null;
+    }
 
     const iniciarSesionReconocimiento = () => {
       if (!userWantsRecordingRef.current) return;
@@ -8086,10 +8224,10 @@ const PLANES_PAGO = [
     nombre: "Prueba",
     precio: "Gratis",
     precioUSD: "",
-    periodo: "3 días",
-    resumen: "Tres días para conocer la app. Comienza tu proceso de sanación y autoconocimiento con acceso completo a los módulos.",
+    periodo: "7 días",
+    resumen: "Siete días para conocer la app. Comienza tu proceso de sanación y autoconocimiento con acceso completo a los módulos.",
     incluye: [
-      "Acceso completo por 3 días",
+      "Acceso completo por 7 días",
       "Reto de 21 días (comienza tu proceso)",
       "Herramientas de calma sin límite",
       "Perspectivas de bienestar",
@@ -8097,7 +8235,7 @@ const PLANES_PAGO = [
     noIncluye: [
       "Directorio de especialistas",
     ],
-    notaPago: "Disfruta de 3 días de acceso completo desde tu registro.",
+    notaPago: "Disfruta de 7 días de acceso completo desde tu registro.",
     destacado: false,
   },
   {
@@ -8148,7 +8286,7 @@ function ScreenPostRegistro({ onNext, idioma }) {
     },
     {
       title: t("Profundiza en tu proceso", idioma),
-      desc: t("Disfruta de tus 3 días de prueba completa. Nuestra suscripción Premium te ofrece acompañamiento continuo, análisis emocionales completos y acceso permanente a todos los días del reto.", idioma),
+      desc: t("Disfruta de tus 7 días de prueba completa. Nuestra suscripción Premium te ofrece acompañamiento continuo, análisis emocionales completos y acceso permanente a todos los días del reto.", idioma),
       icon: "🌱"
     },
     {
@@ -8268,7 +8406,7 @@ function ScreenPaywall({ onPagar, onSaltar, onBack, idioma, pruebaExpirada = fal
             </span>
             <span style={{ width: 3, height: 3, borderRadius: "50%", background: "#94a3b8" }} />
             <span style={{ fontSize: 10.5, color: "#64748b" }}>
-              {t("3 días gratis · Cancela en 1 toque", idioma)}
+              {t("7 días gratis · Cancela en 1 toque", idioma)}
             </span>
           </div>
         </div>
@@ -8304,7 +8442,7 @@ function ScreenPaywall({ onPagar, onSaltar, onBack, idioma, pruebaExpirada = fal
                 {t("Cuenta requerida para continuar", idioma)}
               </p>
               <p style={{ fontSize: 11.5, color: "#6e3b2e", margin: 0, lineHeight: 1.35 }}>
-                {t("Regístrate o inicia sesión para poder activar tus 3 días de prueba gratuita o proceder a pagar tu suscripción.", idioma)}
+                {t("Regístrate o inicia sesión para poder activar tus 7 días de prueba gratuita o proceder a pagar tu suscripción.", idioma)}
               </p>
             </div>
           </div>
@@ -8781,11 +8919,11 @@ function ScreenPaywall({ onPagar, onSaltar, onBack, idioma, pruebaExpirada = fal
           {esGratisPlan ? (
             pruebaExpirada ? (
               <>
-                <Compass size={16} /> {t("Prueba de 3 días agotada · Elige un plan", idioma)}
+                <Compass size={16} /> {t("Prueba de 7 días agotada · Elige un plan", idioma)}
               </>
             ) : (
               <>
-                <Compass size={16} /> {t("Comenzar prueba gratuita de 3 días", idioma)}
+                <Compass size={16} /> {t("Comenzar prueba gratuita de 7 días", idioma)}
               </>
             )
           ) : (
@@ -8972,7 +9110,7 @@ function ScreenPago({ plan, onConfirmar, onBack, idioma, currentUser = null, onR
     t("Cartas astral, natal y azteca completas con análisis profundo", idioma),
     t("Frecuencias sonoras solfeo y ejercicios somáticos guiados", idioma),
     t("Directorio completo de especialistas en salud y bienestar", idioma),
-    t("Primeros 3 días sin costo · Cancela en cualquier momento sin penalizaciones", idioma)
+    t("Primeros 7 días sin costo · Cancela en cualquier momento sin penalizaciones", idioma)
   ];
 
   if (paso === "procesando") {
@@ -9100,7 +9238,7 @@ function ScreenPago({ plan, onConfirmar, onBack, idioma, currentUser = null, onR
             justifyContent: "space-between"
           }}>
             <span style={{ fontSize: 11.5, color: plan.id === "anual" ? "#8a3a20" : SAGE_DARK, fontWeight: 700 }}>
-              ✨ {t("3 días de prueba gratis incluidos", idioma)}
+              ✨ {t("7 días de prueba gratis incluidos", idioma)}
             </span>
             <span style={{ fontSize: 10.5, color: MUTED }}>
               {t("Sin cobro inicial", idioma)}
@@ -9159,8 +9297,8 @@ function ScreenPago({ plan, onConfirmar, onBack, idioma, currentUser = null, onR
               </p>
               <p style={{ fontSize: 10.5, color: "#64748b", margin: "2px 0 0", lineHeight: 1.3 }}>
                 {esApple
-                  ? (t("Para asociar tu suscripción de Apple y tus 3 días de prueba de forma segura a tu cuenta.", idioma) || "Para asociar tu suscripción de Apple y tus 3 días de prueba de forma segura a tu cuenta.")
-                  : t("Para asociar tu suscripción de Google Play y tus 3 días de prueba de forma segura a tu cuenta.", idioma)}
+                  ? (t("Para asociar tu suscripción de Apple y tus 7 días de prueba de forma segura a tu cuenta.", idioma) || "Para asociar tu suscripción de Apple y tus 7 días de prueba de forma segura a tu cuenta.")
+                  : t("Para asociar tu suscripción de Google Play y tus 7 días de prueba de forma segura a tu cuenta.", idioma)}
               </p>
             </div>
           </div>
@@ -11586,7 +11724,7 @@ const HUB_ITEMS = HUB_ITEMS_BASE;
 const TABLA_PLANES = [
   { feature: "Reto de 21 días", prueba: true, mensual: true, anual: true },
   { feature: "Herramientas de calma", prueba: true, mensual: true, anual: true },
-  { feature: "Perspectivas", prueba: "Todas (3 días)", mensual: "Todas", anual: "Todas" },
+  { feature: "Perspectivas", prueba: "Todas (7 días)", mensual: "Todas", anual: "Todas" },
   { feature: "Diario de bienestar", prueba: true, mensual: true, anual: true },
   { feature: "Especialistas", prueba: false, mensual: false, anual: true },
 ];
@@ -11608,7 +11746,7 @@ function ScreenHub({ onSelect, onDiario, planPago, esPremium = false, enPruebaAc
 
         {pruebaExpirada && !tieneAccesoCompleto && (
           <div style={{ background: "#fff3ef", border: "1px solid #f0c4bb", borderRadius: 12, padding: "10px 12px", marginBottom: 14, fontSize: 11.5, color: "#8a3a20", lineHeight: 1.4 }}>
-            {t("Tu período de prueba de 3 días ha culminado. Adquiere una suscripción para desbloquear todas las perspectivas.", idioma)}
+            {t("Tu período de prueba de 7 días ha culminado. Adquiere una suscripción para desbloquear todas las perspectivas.", idioma)}
           </div>
         )}
 
@@ -19176,7 +19314,7 @@ export default function SueltaPrototipo() {
   const [retoCompletados, setRetoCompletados] = useState(estadoGuardado.retoCompletados || []);
   const [retoHistorial, setRetoHistorial] = useState(estadoGuardado.retoHistorial || {});
   const [retoCompletadosFechas, setRetoCompletadosFechas] = useState(estadoGuardado.retoCompletadosFechas || {});
-  const DIAS_PRUEBA_TOTAL = 3;
+  const DIAS_PRUEBA_TOTAL = 7;
   const MS_POR_DIA = 24 * 60 * 60 * 1000;
   const DURACION_PRUEBA_MS = DIAS_PRUEBA_TOTAL * MS_POR_DIA;
   const ADMIN_MASTER_EMAIL = "sebastianmillan2002@gmail.com";
@@ -19245,13 +19383,9 @@ export default function SueltaPrototipo() {
   const enPruebaActiva = !!(fechaRegistroUser && tiempoTranscurridoPrueba < DURACION_PRUEBA_MS && !tieneSuscripcionActiva);
   const pruebaExpirada = !!(fechaRegistroUser && tiempoTranscurridoPrueba >= DURACION_PRUEBA_MS && !tieneSuscripcionActiva);
 
-  // Cálculo exacto del progreso del período de prueba (Día 1, Día 2, Día 3 o Cumplido):
-  // Si tiempoTranscurridoPrueba < 24h -> Día 1 de 3 (0 días cumplidos, quedan 2 días)
-  // Si 24h <= tiempoTranscurridoPrueba < 48h -> Día 2 de 3 (1 día cumplido, queda 1 día)
-  // Si 48h <= tiempoTranscurridoPrueba < 72h -> Día 3 de 3 (2 días cumplidos, ¡último día!)
-  // Si >= 72h -> pruebaExpirada = true (3 días cumplidos)
+  // Cálculo exacto del progreso del período de prueba (Día 1 a Día 7 o Cumplido)
   const diasCumplidosPrueba = Math.floor(tiempoTranscurridoPrueba / MS_POR_DIA);
-  const diaPruebaActual = pruebaExpirada ? 3 : Math.min(3, diasCumplidosPrueba + 1);
+  const diaPruebaActual = pruebaExpirada ? DIAS_PRUEBA_TOTAL : Math.min(DIAS_PRUEBA_TOTAL, diasCumplidosPrueba + 1);
   const diasRestantesPrueba = pruebaExpirada
     ? 0
     : Math.max(1, Math.ceil((DURACION_PRUEBA_MS - tiempoTranscurridoPrueba) / MS_POR_DIA));
@@ -20866,9 +21000,18 @@ export default function SueltaPrototipo() {
 
   const handleEmailRegister = async (nombreInput, emailInput, passwordInput) => {
     try {
-      const res = await createUserWithEmailAndPassword(auth, emailInput, passwordInput);
+      const checkEmail = validarCorreoRegistro(emailInput);
+      if (!checkEmail.valido) {
+        throw new Error(checkEmail.motivo);
+      }
+      const emailLimpio = checkEmail.emailNormalizado;
+      const res = await createUserWithEmailAndPassword(auth, emailLimpio, passwordInput);
       const user = res.user;
-      const activeNombre = (nombreInput || "").trim() || emailInput.split('@')[0];
+      // Enviar enlace de verificación en segundo plano sin bloquear el acceso inicial del cliente
+      sendEmailVerification(user).catch((verifErr) => {
+        console.warn("Aviso enviando correo de verificación:", verifErr);
+      });
+      const activeNombre = (nombreInput || "").trim() || emailLimpio.split('@')[0];
       const isVipReg = await verificarSiEsVip(user.email);
       const fechaRegNuevo = Date.now();
       const planNuevo = isVipReg ? "anual" : "prueba";
@@ -20911,6 +21054,7 @@ export default function SueltaPrototipo() {
           sexo: "Otro",
           idioma: idiomaDetectado,
           fechaRegistro: fechaRegNuevo,
+          emailVerificado: Boolean(user.emailVerified),
           esVip: isVipReg,
           accesoTotal: isVipReg,
           subscription: {
@@ -21689,22 +21833,34 @@ export default function SueltaPrototipo() {
                     setRegError("");
                     try {
                       let user = currentUser;
+                      let emailFinal = (form.email || "").trim().toLowerCase();
                       if (!user) {
-                        const res = await createUserWithEmailAndPassword(auth, form.email, form.password);
+                        const checkEmail = validarCorreoRegistro(form.email);
+                        if (!checkEmail.valido) {
+                          setRegError(checkEmail.motivo);
+                          return;
+                        }
+                        emailFinal = checkEmail.emailNormalizado;
+                        const res = await createUserWithEmailAndPassword(auth, emailFinal, form.password);
                         user = res.user;
+                        // Enviar verificación en segundo plano sin frenar el onboarding
+                        sendEmailVerification(user).catch((verifErr) => {
+                          console.warn("Aviso enviando correo de verificación:", verifErr);
+                        });
                       }
 
                       const apodoLimpio = form.apodo && form.apodo.trim();
                       const nombreLimpio = apodoLimpio || form.nombre.split(" ")[0];
 
-                      const isVipReg = await verificarSiEsVip(form.email);
+                      const isVipReg = await verificarSiEsVip(emailFinal);
                       const fechaRegNuevo = Date.now();
                       const planNuevo = isVipReg ? "anual" : "prueba";
 
                       // Guardar en Firestore
                       try {
                         await setDoc(doc(db, "users", user.uid), {
-                          email: form.email,
+                          email: emailFinal,
+                          emailVerificado: Boolean(user.emailVerified),
                           nombre: form.nombre.trim(),
                           apodo: apodoLimpio,
                           edad: String(form.edad),

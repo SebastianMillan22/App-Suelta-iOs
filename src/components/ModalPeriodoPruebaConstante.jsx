@@ -10,12 +10,11 @@ const FONT_BODY = "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif";
 /**
  * ModalPeriodoPruebaConstante
  * 
- * Mensaje modal constante y seguro para el período de prueba de 3 días.
+ * Mensaje modal constante y seguro para el período de prueba de 7 días.
  * Informa a los usuarios que no tienen suscripción activa:
- * - Día 1 de 3 (quedan 2 días)
- * - Día 2 de 3 (queda 1 día)
- * - Día 3 de 3 (último día de prueba)
- * - Cumplidos los 3 días (prueba concluida / bloqueante)
+ * - Día 1 a Día 6 de 7 (días restantes)
+ * - Día 7 de 7 (último día de prueba)
+ * - Cumplidos los 7 días (prueba concluida / bloqueante)
  * 
  * Diseñado con soporte de gesto deslizante hacia abajo (swipe/pull to dismiss)
  * para evitar que se congele sobre la pantalla.
@@ -25,33 +24,36 @@ export function ModalPeriodoPruebaConstante({
   onClose,
   onAdquirirSuscripcion,
   diaPruebaActual = 1,
-  diasRestantesPrueba = 2,
+  diasRestantesPrueba = 6,
   pruebaExpirada = false,
   tiempoTranscurrido = 0,
   onRestaurarCompras = null,
   idioma = "es"
 }) {
+  const DIAS_TOTALES = 7;
+  const diaSeguro = Math.max(1, Math.min(DIAS_TOTALES, Number(diaPruebaActual) || 1));
+  const diasRestantesCalc = Math.max(0, Math.min(DIAS_TOTALES, Number(diasRestantesPrueba) || (DIAS_TOTALES - diaSeguro)));
   const [dragY, setDragY] = useState(0);
   const touchStartYRef = useRef(null);
   const isDraggingRef = useRef(false);
 
   if (!isOpen) return null;
 
-  // Determinar los datos específicos de cada día
+  // Determinar los datos específicos de cada día del período de prueba de 7 días
   const config = useMemo(() => {
     if (pruebaExpirada) {
       return {
-        badgeTexto: t("3 DÍAS CUMPLIDOS · PRUEBA FINALIZADA", idioma),
+        badgeTexto: t("7 DÍAS CUMPLIDOS · PRUEBA FINALIZADA", idioma),
         badgeBg: "rgba(239, 68, 68, 0.12)",
         badgeColor: "#991b1b",
         badgeBorder: "rgba(239, 68, 68, 0.28)",
         iconoPrincipal: "lock",
         iconoColor: "#dc2626",
         iconoBg: "rgba(239, 68, 68, 0.1)",
-        titulo: t("Has cumplido tus 3 días de prueba", idioma),
+        titulo: t("Has cumplido tus 7 días de prueba", idioma),
         subtitulo: t("Tu período de acceso Premium gratuito ha finalizado", idioma),
         mensaje: t(
-          "Completaste tus 3 días de prueba de acceso Premium. Para seguir disfrutando de todas las herramientas de bienestar, el reto de 21 días, tus constelaciones familiares y el diario emocional guiado, pasa a adquirir tu suscripción ahora.",
+          "Completaste tus 7 días de prueba de acceso Premium. Para seguir disfrutando de todas las herramientas de bienestar, el reto de 21 días, tus constelaciones familiares y el diario emocional guiado, pasa a adquirir tu suscripción ahora.",
           idioma
         ),
         avisoDestacado: t("Tu progreso y reflexiones están guardados de forma segura. Desbloquéalos adquiriendo tu suscripción.", idioma),
@@ -63,9 +65,9 @@ export function ModalPeriodoPruebaConstante({
       };
     }
 
-    if (diaPruebaActual === 3) {
+    if (diaSeguro >= DIAS_TOTALES) {
       return {
-        badgeTexto: t("DÍA 3 DE 3 · ¡ÚLTIMO DÍA DE PRUEBA!", idioma),
+        badgeTexto: t("DÍA 7 DE 7 · ¡ÚLTIMO DÍA DE PRUEBA!", idioma),
         badgeBg: "rgba(245, 158, 11, 0.14)",
         badgeColor: "#b45309",
         badgeBorder: "rgba(245, 158, 11, 0.3)",
@@ -73,9 +75,9 @@ export function ModalPeriodoPruebaConstante({
         iconoColor: "#d97706",
         iconoBg: "rgba(245, 158, 11, 0.12)",
         titulo: t("¡Hoy es tu último día de prueba!", idioma),
-        subtitulo: t("Día 3 de 3 de acceso Premium gratuito", idioma),
+        subtitulo: t("Día 7 de 7 de acceso Premium gratuito", idioma),
         mensaje: t(
-          "Hoy culmina tu período de prueba de 3 días. Estás viviendo tus últimas horas de acceso libre a todo el ecosistema de Suelta & Sana. Pasa a adquirir una suscripción hoy mismo para no perder tu ritmo ni el acceso a tus herramientas de sanación.",
+          "Hoy culmina tu período de prueba de 7 días. Estás viviendo tus últimas horas de acceso libre a todo el ecosistema de Suelta & Sana. Pasa a adquirir una suscripción hoy mismo para no perder tu ritmo ni el acceso a tus herramientas de sanación.",
           idioma
         ),
         avisoDestacado: t("Asegura tu continuidad: adquiere tu suscripción hoy y mantén todas tus herramientas activas.", idioma),
@@ -83,57 +85,60 @@ export function ModalPeriodoPruebaConstante({
         btnBg: "linear-gradient(135deg, #d97706 0%, #b45309 100%)",
         permiteCerrar: true,
         textoCerrar: t("Aprovechar mis últimas horas de prueba", idioma),
-        progresoPorcentaje: 90
+        progresoPorcentaje: 95
       };
     }
 
-    if (diaPruebaActual === 2) {
+    if (diaSeguro >= 2) {
+      const restantes = Math.max(1, diasRestantesCalc);
       return {
-        badgeTexto: t("DÍA 2 DE 3 · ACCESO PREMIUM", idioma),
+        badgeTexto: `${t("DÍA", idioma) || "DÍA"} ${diaSeguro} ${t("DE", idioma) || "DE"} ${DIAS_TOTALES} · ${t("ACCESO PREMIUM", idioma) || "ACCESO PREMIUM"}`,
         badgeBg: "rgba(111, 168, 146, 0.16)",
         badgeColor: "#15803d",
         badgeBorder: "rgba(111, 168, 146, 0.32)",
         iconoPrincipal: "leaf",
         iconoColor: "#16a34a",
         iconoBg: "rgba(22, 163, 74, 0.12)",
-        titulo: t("Estás en tu 2° día de prueba", idioma),
-        subtitulo: t("Llevas 2 días · Te queda 1 día restante de prueba", idioma),
+        titulo: `${t("Estás en tu día", idioma) || "Estás en tu día"} ${diaSeguro} ${t("de prueba", idioma) || "de prueba"}`,
+        subtitulo: `${t("Día", idioma) || "Día"} ${diaSeguro} de ${DIAS_TOTALES} · ${restantes === 1 ? t("Te queda 1 día restante de prueba", idioma) : `${t("Te quedan", idioma) || "Te quedan"} ${restantes} ${t("días restantes de prueba", idioma) || "días restantes de prueba"}`}`,
         mensaje: t(
-          "Llevas 2 días disfrutando de tu acceso Premium de prueba. Tu proceso de introspección y bienestar ya ha comenzado. Recuerda que mañana será tu último día gratuito: pasa a adquirir una suscripción para garantizar tu acompañamiento continuo sin interrupciones.",
+          "Estás disfrutando de tu prueba gratuita de 7 días con acceso Premium completo. Tu proceso de introspección y bienestar ya ha comenzado: pasa a adquirir una suscripción cuando quieras para garantizar tu acompañamiento continuo sin interrupciones.",
           idioma
         ),
-        avisoDestacado: t("Te queda 1 día de prueba. Da el siguiente paso y asegura tu suscripción para no perder tu avance.", idioma),
+        avisoDestacado: restantes === 1
+          ? t("Te queda 1 día de prueba. Da el siguiente paso y asegura tu suscripción para no perder tu avance.", idioma)
+          : `${t("Te quedan", idioma) || "Te quedan"} ${restantes} ${t("días de prueba. Adquiere tu suscripción cuando lo desees para no perder tu avance.", idioma) || "días de prueba. Adquiere tu suscripción cuando lo desees para no perder tu avance."}`,
         btnTexto: t("Adquirir suscripción Premium", idioma),
         btnBg: "linear-gradient(135deg, #15803d 0%, #166534 100%)",
         permiteCerrar: true,
-        textoCerrar: t("Continuar con mi Día 2 de prueba", idioma),
-        progresoPorcentaje: 66
+        textoCerrar: `${t("Continuar con mi Día", idioma) || "Continuar con mi Día"} ${diaSeguro} ${t("de prueba", idioma) || "de prueba"}`,
+        progresoPorcentaje: Math.round((diaSeguro / DIAS_TOTALES) * 100)
       };
     }
 
     // Día 1 por defecto
     return {
-      badgeTexto: t("DÍA 1 DE 3 · ACCESO PREMIUM", idioma),
+      badgeTexto: t("DÍA 1 DE 7 · ACCESO PREMIUM", idioma),
       badgeBg: "rgba(138, 107, 184, 0.14)",
       badgeColor: "#6b21a8",
       badgeBorder: "rgba(138, 107, 184, 0.28)",
       iconoPrincipal: "sparkles",
       iconoColor: "#7c3aed",
       iconoBg: "rgba(124, 58, 237, 0.12)",
-      titulo: t("Bienvenido a tu prueba de 3 días", idioma),
-      subtitulo: t("Día 1 de 3 · Te quedan 2 días de acceso gratuito", idioma),
+      titulo: t("Bienvenido a tu prueba de 7 días", idioma),
+      subtitulo: t("Día 1 de 7 · Disfruta 7 días completos de acceso gratuito", idioma),
       mensaje: t(
-        "Hoy inicias tu período de prueba de 3 días con acceso total a todas las herramientas terapéuticas, constelaciones y análisis emocionales. Pasa a adquirir tu suscripción para asegurar tu camino de transformación personal continuo.",
+        "Hoy inicias tu período de prueba de 7 días con acceso total a todas las herramientas terapéuticas, constelaciones y análisis emocionales. Pasa a adquirir tu suscripción cuando quieras para asegurar tu camino de transformación personal continuo.",
         idioma
       ),
-      avisoDestacado: t("Disfruta hoy de tu Día 1 y adquiere tu suscripción para no preocuparte por el vencimiento.", idioma),
+      avisoDestacado: t("Disfruta tus 7 días de prueba gratuita y adquiere tu suscripción para no preocuparte por el vencimiento.", idioma),
       btnTexto: t("Adquirir suscripción Premium", idioma),
       btnBg: "linear-gradient(135deg, #6b21a8 0%, #7c3aed 100%)",
       permiteCerrar: true,
       textoCerrar: t("Continuar con mi Día 1 de prueba", idioma),
-      progresoPorcentaje: 33
+      progresoPorcentaje: 15
     };
-  }, [diaPruebaActual, pruebaExpirada, idioma]);
+  }, [diaSeguro, diasRestantesCalc, pruebaExpirada, idioma]);
 
   const handleTouchStart = (e) => {
     if (!config.permiteCerrar) return;
@@ -283,7 +288,7 @@ export function ModalPeriodoPruebaConstante({
           >
             {pruebaExpirada ? (
               <Lock size={12} strokeWidth={2.6} />
-            ) : diaPruebaActual === 3 ? (
+            ) : diaSeguro >= DIAS_TOTALES ? (
               <Clock size={12} strokeWidth={2.6} />
             ) : (
               <Sparkles size={12} strokeWidth={2.6} />
@@ -309,9 +314,9 @@ export function ModalPeriodoPruebaConstante({
           >
             {pruebaExpirada ? (
               <Lock size={30} strokeWidth={2.3} />
-            ) : diaPruebaActual === 3 ? (
+            ) : diaSeguro >= DIAS_TOTALES ? (
               <Clock size={32} strokeWidth={2.3} />
-            ) : diaPruebaActual === 2 ? (
+            ) : diaSeguro >= 2 ? (
               <CheckCircle2 size={32} strokeWidth={2.3} />
             ) : (
               <Sparkles size={32} strokeWidth={2.3} />
@@ -343,7 +348,7 @@ export function ModalPeriodoPruebaConstante({
           {config.subtitulo}
         </p>
 
-        {/* Línea de Progreso Visual de 3 Días */}
+        {/* Línea de Progreso Visual de 7 Días */}
         <div
           style={{
             background: "#f8fafc",
@@ -355,59 +360,37 @@ export function ModalPeriodoPruebaConstante({
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
             <span style={{ fontSize: 11, fontWeight: 700, color: "#475569" }}>
-              {t("Progreso de tu período de prueba (3 días)", idioma)}
+              {t("Progreso de tu período de prueba (7 días)", idioma)}
             </span>
             <span style={{ fontSize: 11, fontWeight: 800, color: config.iconoColor }}>
-              {pruebaExpirada ? t("Cumplido", idioma) : `${diaPruebaActual}/3`}
+              {pruebaExpirada ? t("Cumplido", idioma) : `${diaSeguro}/${DIAS_TOTALES}`}
             </span>
           </div>
 
-          {/* 3 Steps visuales */}
-          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-            {/* Paso 1 */}
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
-              <div
-                style={{
-                  height: 6,
-                  borderRadius: 99,
-                  background: diaPruebaActual >= 1 ? (pruebaExpirada ? "#ef4444" : "#10b981") : "#cbd5e1",
-                  transition: "background 0.3s"
-                }}
-              />
-              <span style={{ fontSize: 9.5, fontWeight: 700, color: diaPruebaActual >= 1 ? "#0f172a" : "#94a3b8" }}>
-                {t("Día 1", idioma)}
-              </span>
-            </div>
-
-            {/* Paso 2 */}
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
-              <div
-                style={{
-                  height: 6,
-                  borderRadius: 99,
-                  background: diaPruebaActual >= 2 ? (pruebaExpirada ? "#ef4444" : "#10b981") : "#cbd5e1",
-                  transition: "background 0.3s"
-                }}
-              />
-              <span style={{ fontSize: 9.5, fontWeight: 700, color: diaPruebaActual >= 2 ? "#0f172a" : "#94a3b8" }}>
-                {t("Día 2", idioma)}
-              </span>
-            </div>
-
-            {/* Paso 3 */}
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
-              <div
-                style={{
-                  height: 6,
-                  borderRadius: 99,
-                  background: diaPruebaActual >= 3 ? (pruebaExpirada ? "#ef4444" : "#f59e0b") : "#cbd5e1",
-                  transition: "background 0.3s"
-                }}
-              />
-              <span style={{ fontSize: 9.5, fontWeight: 700, color: diaPruebaActual >= 3 ? "#0f172a" : "#94a3b8" }}>
-                {t("Día 3", idioma)}
-              </span>
-            </div>
+          {/* 7 Steps visuales */}
+          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            {[1, 2, 3, 4, 5, 6, 7].map((d) => {
+              const activo = diaSeguro >= d;
+              const colorBar = activo
+                ? (pruebaExpirada ? "#ef4444" : d === DIAS_TOTALES ? "#f59e0b" : "#10b981")
+                : "#cbd5e1";
+              return (
+                <div key={d} style={{ flex: 1, display: "flex", flexDirection: "column", gap: 4, alignItems: "center" }}>
+                  <div
+                    style={{
+                      width: "100%",
+                      height: 6,
+                      borderRadius: 99,
+                      background: colorBar,
+                      transition: "background 0.3s"
+                    }}
+                  />
+                  <span style={{ fontSize: 9, fontWeight: 700, color: activo ? "#0f172a" : "#94a3b8" }}>
+                    D{d}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -437,7 +420,7 @@ export function ModalPeriodoPruebaConstante({
             textAlign: "left"
           }}
         >
-          <span style={{ fontSize: 18 }}>{pruebaExpirada ? "🔒" : diaPruebaActual === 3 ? "⚡" : "✨"}</span>
+          <span style={{ fontSize: 18 }}>{pruebaExpirada ? "🔒" : diaSeguro >= DIAS_TOTALES ? "⚡" : "✨"}</span>
           <span style={{ fontSize: 12, fontWeight: 600, color: pruebaExpirada ? "#991b1b" : "#475569", lineHeight: 1.4 }}>
             {config.avisoDestacado}
           </span>

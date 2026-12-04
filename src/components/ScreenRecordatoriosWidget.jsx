@@ -182,7 +182,11 @@ export function ScreenRecordatoriosWidget({
 
       // Enviar el recordatorio inicial de comprobación según el requerimiento del usuario
       await enviarRecordatorioInicialPrueba({ nombre, idioma });
-      setMensajeExito(t("¡Permiso otorgado y recordatorio inicial de comprobación enviado a tu Android!", idioma) || "¡Permiso otorgado!");
+      setMensajeExito(
+        esPlataformaIos()
+          ? (t("¡Permiso otorgado y recordatorio inicial enviado a tu iPhone!", idioma) || "¡Permiso otorgado y recordatorio inicial enviado a tu iPhone!")
+          : (t("¡Permiso otorgado y recordatorio inicial de comprobación enviado a tu Android!", idioma) || "¡Permiso otorgado!")
+      );
       setTimeout(() => setMensajeExito(""), 6000);
     } else {
       setModalPermisosTipo("notificaciones");
@@ -220,13 +224,32 @@ export function ScreenRecordatoriosWidget({
     actualizarConfig({ ...config, horarios: filtrados });
   };
 
+  const rachaDias = (Array.isArray(retoCompletados) && retoCompletados.length > 0)
+    ? retoCompletados.length
+    : (Number(retoDiaActual) || 1);
+
+  const afirmacionDiaria = (() => {
+    try {
+      const lista = Array.isArray(AFIRMACIONES_RECORDATORIOS) ? AFIRMACIONES_RECORDATORIOS : [];
+      if (lista.length > 0) {
+        const idx = Math.max(0, (new Date().getDate() + rachaDias) % lista.length);
+        return lista[idx]?.mensaje || "Hoy suelto lo que no puedo controlar y elijo mi paz interior.";
+      }
+    } catch (_) {}
+    return "Hoy suelto lo que no puedo controlar y elijo mi paz interior.";
+  })();
+
   const handleInstalarWidget = async () => {
     // Sincronizar datos con el App Group de WidgetKit iOS
-    await sincronizarWidgetNativo({
-      afirmacion: afirmacionDiaria,
-      racha: rachaDias,
-      estilo: widgetEstilo
-    });
+    try {
+      await sincronizarWidgetNativo({
+        afirmacion: afirmacionDiaria,
+        racha: rachaDias,
+        estilo: widgetEstilo
+      });
+    } catch (e) {
+      console.warn("Aviso sincronizando widget:", e);
+    }
 
     if (installPrompt) {
       try {
@@ -246,14 +269,12 @@ export function ScreenRecordatoriosWidget({
     setMostrarGuiaWidget(true);
   };
 
-  const rachaDias = retoCompletados.length || retoDiaActual;
-
   useEffect(() => {
     sincronizarWidgetNativo({
       afirmacion: afirmacionDiaria,
       racha: rachaDias,
       estilo: widgetEstilo
-    });
+    }).catch(() => {});
   }, [afirmacionDiaria, rachaDias, widgetEstilo]);
 
   return (

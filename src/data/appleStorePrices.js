@@ -2966,10 +2966,10 @@ export function obtenerPlanesPagoPorPlataforma(esApple = false) {
         nombre: "Prueba",
         precio: "Gratis",
         precioUSD: "",
-        periodo: "3 días",
-        resumen: "Tres días para conocer la app. Comienza tu proceso de sanación y autoconocimiento con acceso completo a los módulos.",
+        periodo: "7 días",
+        resumen: "Siete días para conocer la app. Comienza tu proceso de sanación y autoconocimiento con acceso completo a los módulos.",
         incluye: [
-          "Acceso completo por 3 días",
+          "Acceso completo por 7 días",
           "Reto de 21 días (comienza tu proceso)",
           "Herramientas de calma sin límite",
           "Perspectivas de bienestar",
@@ -2977,7 +2977,7 @@ export function obtenerPlanesPagoPorPlataforma(esApple = false) {
         noIncluye: [
           "Directorio de especialistas",
         ],
-        notaPago: "Disfruta de 3 días de acceso completo desde tu registro.",
+        notaPago: "Disfruta de 7 días de acceso completo desde tu registro.",
         destacado: false,
       },
       {
@@ -3031,10 +3031,10 @@ export function obtenerPlanesPagoPorPlataforma(esApple = false) {
       nombre: "Prueba",
       precio: "Gratis",
       precioUSD: "",
-      periodo: "3 días",
-      resumen: "Tres días para conocer la app. Comienza tu proceso de sanación y autoconocimiento con acceso completo a los módulos.",
+      periodo: "7 días",
+      resumen: "Siete días para conocer la app. Comienza tu proceso de sanación y autoconocimiento con acceso completo a los módulos.",
       incluye: [
-        "Acceso completo por 3 días",
+        "Acceso completo por 7 días",
         "Reto de 21 días (comienza tu proceso)",
         "Herramientas de calma sin límite",
         "Perspectivas de bienestar",
@@ -3042,7 +3042,7 @@ export function obtenerPlanesPagoPorPlataforma(esApple = false) {
       noIncluye: [
         "Directorio de especialistas",
       ],
-      notaPago: "Disfruta de 3 días de acceso completo desde tu registro.",
+      notaPago: "Disfruta de 7 días de acceso completo desde tu registro.",
       destacado: false,
     },
     {

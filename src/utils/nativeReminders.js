@@ -247,7 +247,7 @@ export async function enviarNotificacionNativa({
             body: mensaje,
             channelId: "suelta_recordatorios",
             extra: data,
-            schedule: { at: new Date(Date.now() + 200) }
+            schedule: { at: new Date(Date.now() + 1200) }
           }
         ]
       });
@@ -379,17 +379,17 @@ export async function programarRecordatoriosDiarios(config) {
 export async function enviarRecordatorioInicialPrueba({ nombre = "amigo/a", idioma = "es" } = {}) {
   const currentLang = idioma || "es";
   let titulo = "✨ ¡Suelta! Conexión Activa en tu Dispositivo";
-  let mensaje = `¡Excelente, ${nombre}! Los recordatorios están configurados al 100% en tu Android. Recibirás tus afirmaciones y pausas de bienestar en los horarios que elijas.`;
+  let mensaje = `¡Excelente, ${nombre}! Los recordatorios están configurados al 100% en tu dispositivo. Recibirás tus afirmaciones y pausas de bienestar en los horarios que elijas.`;
 
   if (currentLang === "en") {
     titulo = "✨ ¡Suelta! Active Connection on your Device";
-    mensaje = `Great, ${nombre}! Reminders are 100% configured on your Android. You will receive your wellness affirmations and pauses at the times you choose.`;
+    mensaje = `Great, ${nombre}! Reminders are 100% configured on your device. You will receive your wellness affirmations and pauses at the times you choose.`;
   } else if (currentLang === "fr") {
     titulo = "✨ ¡Suelta! Connexion Active sur votre Appareil";
-    mensaje = `Parfait, ${nombre} ! Les rappels sont configurés à 100% sur votre Android. Vous recevrez vos affirmations et pauses bien-être aux horaires choisis.`;
+    mensaje = `Parfait, ${nombre} ! Les rappels sont configurés à 100% sur votre appareil. Vous recevrez vos affirmations et pauses bien-être aux horaires choisis.`;
   } else if (currentLang === "it") {
     titulo = "✨ ¡Suelta! Connessione Attiva sul tuo Dispositivo";
-    mensaje = `Ottimo, ${nombre}! I promemoria sono configurati al 100% sul tuo Android. Riceverai le tue affermazioni e pause di benessere negli orari che preferisci.`;
+    mensaje = `Ottimo, ${nombre}! I promemoria sono configurati al 100% sul tuo dispositivo. Riceverai le tue affermazioni e pause di benessere negli orari che preferisci.`;
   }
 
   return await enviarNotificacionNativa({
